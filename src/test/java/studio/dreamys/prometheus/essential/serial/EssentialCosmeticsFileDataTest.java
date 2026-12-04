@@ -143,6 +143,35 @@ class EssentialCosmeticsFileDataTest {
     }
 
     @Test
+    void invalidIdsInTheCacheAreDroppedAndTheCacheIsRewritten() throws IOException {
+        Path file = dir.resolve("cosmetics.json");
+        Files.write(file, "[\"A\", null, \"lower_case\", \"\", \"../X\", \"B\"]".getBytes(StandardCharsets.UTF_8));
+
+        EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(file, bundled("[\"BUNDLED\"]"), UNUSED);
+
+        assertEquals(setOf("A", "B"), data.cosmetics());
+        data.save(); // a null entry used to make every save throw
+        assertArrayEquals(new String[] {"A", "B"}, read(file), "the cleaned list is written back");
+    }
+
+    @Test
+    void invalidIdsInTheBundledListAreDropped() {
+        EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(dir.resolve("prometheus/c.json"),
+                bundled("[\"A\", null, \"bad id\"]"), UNUSED);
+        assertEquals(setOf("A"), data.cosmetics());
+    }
+
+    @Test
+    void addingAnInvalidIdIsIgnored() {
+        EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(dir.resolve("c.json"), bundled("[\"A\"]"), UNUSED);
+        assertFalse(data.add(null));
+        assertFalse(data.add("ESSENTIAL_PURCHASE_CONFIRMATION"));
+        assertFalse(data.add("0f1e2d3c-cape-uuid"));
+        assertEquals(1, data.addAll("B", null, "nope!"));
+        assertEquals(setOf("A", "B"), data.cosmetics());
+    }
+
+    @Test
     void getCosmeticsReturnsACopy() {
         EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(dir.resolve("c.json"), bundled("[\"A\"]"), UNUSED);
         data.cosmetics().add("B");
@@ -178,6 +207,27 @@ class EssentialCosmeticsFileDataTest {
 
         assertEquals(0, data.download());
         assertFalse(data.consumeUnrequestedFlag(), "nothing new, nothing to request");
+    }
+
+    @Test
+    void theDownloadSkipsInvalidIds() throws IOException {
+        Path file = dir.resolve("cosmetics.json");
+        URI url = serve(200, "[\"NEW\", null, \"lower\", \"../../ESCAPE\", \"ESSENTIAL_PURCHASE_CONFIRMATION\"]");
+        EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(file, bundled("[\"A\"]"), url);
+
+        assertEquals(1, data.download());
+
+        assertEquals(setOf("A", "NEW"), data.cosmetics());
+        assertArrayEquals(new String[] {"A", "NEW"}, read(file), "the merge was saved");
+        assertTrue(data.consumeUnrequestedFlag());
+    }
+
+    @Test
+    void aDownloadOfOnlyInvalidIdsFlagsNothing() throws IOException {
+        EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(dir.resolve("c.json"), bundled("[\"A\"]"),
+                serve(200, "[null, \"x\"]"));
+        assertEquals(0, data.download());
+        assertFalse(data.consumeUnrequestedFlag());
     }
 
     @Test

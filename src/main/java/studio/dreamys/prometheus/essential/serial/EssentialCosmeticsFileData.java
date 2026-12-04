@@ -19,10 +19,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -47,7 +49,7 @@ public class EssentialCosmeticsFileData {
     private final @NotNull Set<@NotNull String> legacyCosmetics;
     private boolean isLegacyCosmeticsDirty;
     /** Set when the downloaded list added cosmetics that haven't been requested from Essential yet. */
-    private volatile boolean hasUnrequestedCosmetics;
+    private final AtomicBoolean hasUnrequestedCosmetics = new AtomicBoolean();
     private final Object saveLock = new Object();
 
     /** Loads {@code file}, seeding it from the bundled list the first time; tests pass their own paths. */
@@ -73,7 +75,22 @@ public class EssentialCosmeticsFileData {
         }
         boolean fallback = loaded == null;
         this.legacyCosmetics = fallback ? readBundled() : loaded;
-        this.isLegacyCosmeticsDirty = fallback; // overwrite the broken file on the next save
+        // overwrite a broken file, or one with invalid entries (e.g. edited by hand), on the next save
+        this.isLegacyCosmeticsDirty = fallback || dropInvalid(legacyCosmetics, "cosmetics.json") > 0;
+    }
+
+    /** Whether an entry from a file or download is a cosmetic ID we can keep (a JSON null or junk isn't). */
+    private static boolean isValid(@Nullable String id) {
+        return id != null && EssentialCosmeticsManager.isValidCosmeticId(id);
+    }
+
+    /** Removes invalid entries, which would break saving (null) or be requested from Essential. @return how many */
+    private static int dropInvalid(@NotNull Collection<String> ids, @NotNull String source) {
+        int before = ids.size();
+        ids.removeIf(id -> !isValid(id));
+        int dropped = before - ids.size();
+        if (dropped > 0) logger.warning("Ignored " + dropped + " invalid cosmetic ID(s) in " + source);
+        return dropped;
     }
 
     /** The instance the game uses, created on first use (so merely loading this class touches no files). */
@@ -93,7 +110,10 @@ public class EssentialCosmeticsFileData {
         try (InputStream in = bundled.call()) {
             if (in == null) throw new IOException("Bundled cosmetics.json not found!");
             Set<String> set = GSON.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), SET_TYPE);
-            if (set != null) return set;
+            if (set != null) {
+                dropInvalid(set, "the bundled list");
+                return set;
+            }
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Failed to read the bundled cosmetics list, starting with an empty list", e);
         }
@@ -107,9 +127,7 @@ public class EssentialCosmeticsFileData {
     }
 
     boolean consumeUnrequestedFlag() {
-        if (!hasUnrequestedCosmetics) return false;
-        hasUnrequestedCosmetics = false;
-        return true;
+        return hasUnrequestedCosmetics.getAndSet(false);
     }
 
     // called by MixinCosmeticsManager
@@ -124,12 +142,13 @@ public class EssentialCosmeticsFileData {
         }
     }
 
-    /** Merges a cosmetic ID into the list (does not save the list to disk). */
+    /** Merges a cosmetic ID into the list (does not save the list to disk); invalid IDs are ignored. */
     public static boolean addCosmetic(@NotNull String id) {
         return current().add(id);
     }
 
-    boolean add(@NotNull String id) {
+    boolean add(@Nullable String id) {
+        if (!isValid(id)) return false;
         boolean added;
         synchronized (legacyCosmetics) {
             added = legacyCosmetics.add(id);
@@ -143,7 +162,7 @@ public class EssentialCosmeticsFileData {
         return current().addAll(ids);
     }
 
-    int addAll(@NotNull String @NotNull ...ids) {
+    int addAll(@Nullable String @NotNull ...ids) {
         int added = 0;
         for (String id : ids) if (add(id)) added++;
         return added;
@@ -200,10 +219,13 @@ public class EssentialCosmeticsFileData {
                 cosmetics = GSON.fromJson(reader, String[].class);
             }
             if (cosmetics == null) throw new IOException("Downloaded cosmetics list is empty");
+            int invalid = 0;
+            for (String id : cosmetics) if (!isValid(id)) invalid++;
+            if (invalid > 0) logger.warning("Ignored " + invalid + " invalid cosmetic ID(s) in the downloaded list");
             int added = addAll(cosmetics);
-            if (added > 0) hasUnrequestedCosmetics = true;
+            if (added > 0) hasUnrequestedCosmetics.set(true);
             save();
-            logger.info("Merged " + cosmetics.length + " cosmetics (" + added + " new)!");
+            logger.info("Merged " + (cosmetics.length - invalid) + " cosmetics (" + added + " new)!");
             return added;
         } catch (Exception e) {
             logger.log(Level.WARNING, "Failed to merge new cosmetics!", e);
