@@ -12,6 +12,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import studio.dreamys.prometheus.essential.Problems;
 import studio.dreamys.prometheus.essential.serial.EssentialCosmeticsManager;
 
 import java.io.IOException;
@@ -139,6 +140,11 @@ public final class VerityChecks {
                         }
                         if (!hasMergedMethod(cls, mixin)) {
                             throw new AssertionError(target + " has no methods merged from " + mixin);
+                        }
+                        // A mixin that failed part way (e.g. while injecting) keeps its merged methods but never
+                        // reaches MixinAudit.postApply, which also reports injections that found nothing.
+                        if (!Problems.wasApplied(mixin, target)) {
+                            throw new AssertionError(mixin + " did not finish applying to " + target + " (see the log)");
                         }
                     }
                 }

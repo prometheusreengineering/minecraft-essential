@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import studio.dreamys.prometheus.essential.Problems;
 import studio.dreamys.prometheus.essential.serial.EssentialCosmeticsFileData;
 import studio.dreamys.prometheus.essential.verity.GameChecks;
 
@@ -58,6 +59,16 @@ public abstract class MixinCosmeticsManager {
     // Runs before Essential's own tick logic decides whether cosmetics are loaded.
     @Inject(method = "tick", at = @At("HEAD"))
     private void onTick(ClientTickEvent tickEvent, CallbackInfo ci) {
+        // Every tick: a broken hook is reported once and skipped, never allowed to break Essential's tick.
+        try {
+            tickChecked();
+        } catch (RuntimeException | LinkageError e) {
+            Problems.report("CosmeticsManager tick hook", e);
+        }
+    }
+
+    @Unique
+    private void tickChecked() {
         flushPendingUnlocks();
         // The in-game Verity checks; never set outside Verity.
         if (GameChecks.active) GameChecks.tick((CosmeticsManager) (Object) this, connectionManager);
@@ -81,7 +92,11 @@ public abstract class MixinCosmeticsManager {
             consumer.accept(cosmetic);
             // batched: every unlock copies the whole unlocked map and recomputes outfits/wardrobe state,
             // doing that once per cosmetic for 1000+ cosmetics hitches the main thread
-            pendingUnlocks.put(cosmetic.getId(), new CosmeticUnlockData(new DateTime(), null, true));
+            try {
+                pendingUnlocks.put(cosmetic.getId(), new CosmeticUnlockData(new DateTime(), null, true));
+            } catch (RuntimeException | LinkageError e) {
+                Problems.report("unlocking new cosmetics", e);
+            }
         };
     }
 
@@ -92,7 +107,10 @@ public abstract class MixinCosmeticsManager {
         pendingUnlocks.clear();
         // addUnlockedCosmeticsData marks the server's unlock packet as received, which would let cosmeticsLoaded flip early
         boolean receivedUnlockPacket = this.receivedUnlockPacket;
-        addUnlockedCosmeticsData(unlocks);
-        this.receivedUnlockPacket = receivedUnlockPacket;
+        try {
+            addUnlockedCosmeticsData(unlocks);
+        } finally {
+            this.receivedUnlockPacket = receivedUnlockPacket;
+        }
     }
 }

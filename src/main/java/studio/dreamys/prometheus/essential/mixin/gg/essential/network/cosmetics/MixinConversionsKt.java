@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import studio.dreamys.prometheus.essential.Problems;
 import studio.dreamys.prometheus.essential.serial.EssentialOutfitOverrides;
 
 import java.util.List;
@@ -17,6 +18,10 @@ public class MixinConversionsKt {
     @SuppressWarnings("NameDoesntMatchTargetClass")
     @Inject(method = "outfitsToMod", at = @At("RETURN"), cancellable = true)
     private static void onOutfitsToMod(List<?> outfits, CallbackInfoReturnable<List<CosmeticOutfit>> cir) {
-        cir.setReturnValue(EssentialOutfitOverrides.apply(cir.getReturnValue()));
+        try {
+            cir.setReturnValue(EssentialOutfitOverrides.apply(cir.getReturnValue()));
+        } catch (RuntimeException | LinkageError e) {
+            Problems.report("applying outfit overrides", e); // the server's outfits, unchanged
+        }
     }
 }

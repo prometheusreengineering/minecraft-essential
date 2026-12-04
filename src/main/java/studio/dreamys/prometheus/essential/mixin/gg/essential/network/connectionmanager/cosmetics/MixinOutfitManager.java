@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import studio.dreamys.prometheus.essential.Problems;
 import studio.dreamys.prometheus.essential.serial.EssentialOutfitOverrides;
 
 import java.util.List;
@@ -16,17 +17,29 @@ public class MixinOutfitManager {
     // Remember every slot change, the server silently drops legacy/expired cosmetics from outfits
     @Inject(method = "updateEquippedCosmetic", at = @At("HEAD"))
     private void onUpdateEquippedCosmetic(String outfitId, CosmeticSlot slot, String cosmeticId, CallbackInfo ci) {
-        EssentialOutfitOverrides.setSlot(outfitId, slot.getId(), cosmeticId);
+        try {
+            EssentialOutfitOverrides.setSlot(outfitId, slot.getId(), cosmeticId);
+        } catch (RuntimeException | LinkageError e) {
+            Problems.report("remembering outfit slot changes", e);
+        }
     }
 
     // Same for their settings (e.g. variants)
     @Inject(method = "updateOutfitCosmeticSettings", at = @At("HEAD"))
     private void onUpdateOutfitCosmeticSettings(String outfitId, String cosmeticId, List<? extends CosmeticSetting> settings, CallbackInfo ci) {
-        EssentialOutfitOverrides.setSettings(outfitId, cosmeticId, settings);
+        try {
+            EssentialOutfitOverrides.setSettings(outfitId, cosmeticId, settings);
+        } catch (RuntimeException | LinkageError e) {
+            Problems.report("remembering outfit settings changes", e);
+        }
     }
 
     @Inject(method = "deleteOutfit", at = @At("HEAD"))
     private void onDeleteOutfit(String id, CallbackInfo ci) {
-        EssentialOutfitOverrides.removeOutfit(id);
+        try {
+            EssentialOutfitOverrides.removeOutfit(id);
+        } catch (RuntimeException | LinkageError e) {
+            Problems.report("forgetting deleted outfits", e);
+        }
     }
 }

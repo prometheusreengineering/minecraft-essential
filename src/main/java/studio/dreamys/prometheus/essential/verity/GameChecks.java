@@ -10,6 +10,7 @@ import gg.essential.network.connectionmanager.cosmetics.CosmeticsManager;
 import gg.essential.network.cosmetics.ConversionsKt;
 import gg.essential.network.cosmetics.Cosmetic;
 import ing.prometheusreengineer.verity.api.Verity;
+import studio.dreamys.prometheus.essential.Problems;
 import studio.dreamys.prometheus.essential.serial.EssentialCosmeticsFileData;
 import studio.dreamys.prometheus.essential.serial.EssentialCosmeticsManager;
 import studio.dreamys.prometheus.essential.serial.EssentialOutfitOverrides;
@@ -286,6 +287,10 @@ public final class GameChecks {
                 return;
             }
             Verity.pass("game still running " + SURVIVE_SECONDS + "s after the checks");
+            // Hooks report instead of crashing (the mixin config isn't required), so a run must fail on any report.
+            List<String> problems = Problems.all();
+            if (problems.isEmpty()) Verity.pass("no problems reported by Prometheus' hooks");
+            else Verity.fail("no problems reported by Prometheus' hooks", String.join("; ", problems));
             Verity.finish();
         }, "prometheus-verity");
         t.setDaemon(true);

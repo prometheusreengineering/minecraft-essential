@@ -1,7 +1,8 @@
 {
-    "required": true,
+    "required": false,
     "package": "studio.dreamys.prometheus.essential.mixin",
     "compatibilityLevel": "JAVA_8",
+    "plugin": "studio.dreamys.prometheus.essential.MixinAudit",
     "mixins": [
         "gg.essential.MixinEssential",
         "gg.essential.cosmetics.MixinExtensionsKt",
@@ -11,7 +12,7 @@
         "gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler"
     ],
     "injectors": {
-        "defaultRequire": 1
+        "defaultRequire": 0
     },
     "minVersion": "0.8.0"
 }
