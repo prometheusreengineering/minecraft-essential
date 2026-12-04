@@ -1,11 +1,11 @@
 package studio.dreamys.prometheus.essential.serial;
 
 import gg.essential.cosmetics.model.Cosmetic;
+import ing.prometheusreengineer.minecraft.util.io.PathUtil;
+import ing.prometheusreengineer.minecraft.util.os.OS;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import studio.dreamys.prometheus.essential.util.GsonUtil;
-import studio.dreamys.prometheus.essential.util.OS;
-import studio.dreamys.prometheus.essential.util.PathUtil;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
