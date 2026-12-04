@@ -254,8 +254,8 @@
     </build>
 
     <properties>
-        <maven.compiler.source>8</maven.compiler.source>
-        <maven.compiler.target>8</maven.compiler.target>
+        <!-- Java 8's API, not just its bytecode: 1.8.9 and other old targets run on Java 8. -->
+        <maven.compiler.release>8</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Also EssentialCosmeticsFileData.DOWNLOAD_URL, which installed patches merge in at startup. -->
         <cosmetics.url>https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/refs/heads/main/cosmetics.json</cosmetics.url>
