@@ -31,8 +31,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its run in progress: the new head holds everything the old one did, and only the
+# head's result counts. Other refs (main, its scheduled runs) queue instead, so each one finishes.
+concurrency:
+  group: verity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
-  # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (scheduled hourly; GitHub runs it a few times a day).
+  # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (several times a day).
   SNAPSHOT: https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot
 
 jobs:
