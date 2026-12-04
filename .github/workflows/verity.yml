@@ -4,7 +4,7 @@ name: Verity
 # ships for, headless on Linux and Windows, with Verity, and checks in game that the patch works
 # (verity/VerityChecks.java, verity/GameChecks.java).
 #
-# No client signs in. Each test job serves Essential's side from cm-replay on loopback: a session recorded every hour
+# No client signs in. Each test job serves Essential's side from cm-replay on loopback: a session recorded several times a day
 # by minecraft-essential-data (plain Essential, signed in there, on main only), cosmetics side only and with the
 # account's own data replaced. So this workflow needs no account, no token and no environment, and pull requests,
 # forks included, need no approval beyond GitHub's own for first-time contributors.
@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 env:
-  # recording.jsonl, cm-replay.jar and manifest.json, replaced hourly.
+  # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (scheduled hourly; GitHub runs it a few times a day).
   SNAPSHOT: https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot
 
 jobs:
@@ -252,7 +252,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      # A stale snapshot still tests the patch, so a broken hourly job warns instead of failing every pull request.
+      # A stale snapshot still tests the patch, so a broken record job warns instead of failing every pull request.
       - name: Fetch the recorded session
         shell: bash
         run: |
