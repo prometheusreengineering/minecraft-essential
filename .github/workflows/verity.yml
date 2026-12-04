@@ -263,8 +263,9 @@ jobs:
           cat replay/manifest.json
           recorded="$(jq -r .recordedAt replay/manifest.json)"
           age=$(( $(date -u +%s) - $(date -u -d "$recorded" +%s) ))
-          if [ "$age" -gt 10800 ]; then
-            echo "::warning::The recorded session is $((age / 3600)) h old ($recorded). Check minecraft-essential-data's Record workflow."
+          # Recorded a few times a day (the longest gap so far was 26 h), so 2 days means runs are failing.
+          if [ "$age" -gt 172800 ]; then
+            echo "::warning::The recorded session is $((age / 3600)) h old ($recorded). Check minecraft-essential-data's Record workflow and its \"Recording is failing\" issue."
           fi
           echo "Replaying the session recorded $recorded with Essential $(jq -r .essential replay/manifest.json)." >> "$GITHUB_STEP_SUMMARY"
       # It has to outlive this step; the runner ends it with the job. On Windows the runner also ends every process a
