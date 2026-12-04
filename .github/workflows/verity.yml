@@ -40,6 +40,9 @@ concurrency:
 env:
   # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (several times a day).
   SNAPSHOT: https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot
+  # The Prometheus loader the games start with: the patch has no entry points of its own. Built from this ref of
+  # prometheus-minecraft until its release carries stage 0 and the core.
+  LOADER_REF: feat/patch-init
 
 jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
@@ -94,6 +97,24 @@ jobs:
         with:
           name: prometheus-jar
           path: target/prometheus-*-essential.jar
+          if-no-files-found: error
+      - uses: actions/checkout@v7
+        with:
+          repository: prometheusreengineering/prometheus-minecraft
+          ref: ${{ env.LOADER_REF }}
+          path: loader-src
+          persist-credentials: false
+      # Its tests run in its own repo. The lib it shades only matters in game through the folder, which the profile sets.
+      - name: Build the Prometheus loader
+        run: |
+          mvn -B -f loader-src/pom.xml -pl stage0,core -am package -DskipTests -Dminecraft-lib.version=1.1.0
+          mkdir loader
+          cp loader-src/stage0/target/prometheus-*-minecraft.jar loader-src/core/target/prometheus-core.jar loader-src/patches.json loader/
+          echo "Prometheus loader from prometheus-minecraft@$LOADER_REF ($(git -C loader-src rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prometheus-loader
+          path: loader/
           if-no-files-found: error
       # So the Windows unit tests run against the same Essential build.
       - uses: actions/upload-artifact@v7
@@ -203,13 +224,15 @@ jobs:
         with:
           name: prometheus-jar
           path: target
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+          path: loader
       # Exact, so targets without this build are skipped (onlyTargetsWithAllMods), as Prometheus needs a recent one.
       - name: Use Essential ${{ needs.build.outputs.essential }}
         env:
           ESSENTIAL: ${{ needs.build.outputs.essential }}
-        run: |
-          jq --arg v "$ESSENTIAL" '(.mods[] | select(.modrinth == "essential")).version = $v' verity.json > profile.json
-          mv profile.json verity.json
+        run: .github/scripts/verity_profile.sh "$ESSENTIAL"
       - id: plan
         uses: prometheusreengineering/verity@v1
         with:
@@ -237,13 +260,15 @@ jobs:
         with:
           name: prometheus-jar
           path: target
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+          path: loader
       - name: Use Essential ${{ needs.build.outputs.essential }}
         shell: bash
         env:
           ESSENTIAL: ${{ needs.build.outputs.essential }}
-        run: |
-          jq --arg v "$ESSENTIAL" '(.mods[] | select(.modrinth == "essential")).version = $v' verity.json > profile.json
-          mv profile.json verity.json
+        run: .github/scripts/verity_profile.sh "$ESSENTIAL"
       - uses: prometheusreengineering/verity@v1
         with:
           profile: verity.json
@@ -267,13 +292,15 @@ jobs:
         with:
           name: prometheus-jar
           path: target
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+          path: loader
       - name: Use Essential ${{ needs.build.outputs.essential }}
         shell: bash
         env:
           ESSENTIAL: ${{ needs.build.outputs.essential }}
-        run: |
-          jq --arg v "$ESSENTIAL" '(.mods[] | select(.modrinth == "essential")).version = $v' verity.json > profile.json
-          mv profile.json verity.json
+        run: .github/scripts/verity_profile.sh "$ESSENTIAL"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
