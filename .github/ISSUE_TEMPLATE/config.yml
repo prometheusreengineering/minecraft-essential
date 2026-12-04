@@ -3,6 +3,6 @@ contact_links:
   - name: Help and questions
     url: https://discord.gg/BFDWmPfmXg
     about: Installing, setting up or using Prometheus. Ask on Discord.
-  - name: Add cosmetic IDs directly
-    url: https://github.com/prometheusreengineering/minecraft-essential-data/blob/main/cosmetics.json
-    about: Know the IDs and can open a pull request? Add them to cosmetics.json in minecraft-essential-data.
+  - name: Share legacy cosmetic IDs
+    url: https://github.com/prometheusreengineering/minecraft-essential-data/issues/new?template=cosmetic_ids.yml
+    about: IDs of cosmetics Essential no longer sells go to minecraft-essential-data, where the list lives.

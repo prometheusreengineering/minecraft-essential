@@ -82,8 +82,8 @@ python3 -c "import json, urllib.request as u; shared = set(json.load(u.urlopen('
 - Open a pull request adding them to
   [cosmetics.json](https://github.com/prometheusreengineering/minecraft-essential-data/blob/main/cosmetics.json), with a
   title starting with `cosmetics:`; or
-- [open an issue](https://github.com/prometheusreengineering/minecraft-essential/issues/new?template=legacy_cosmetic.yml)
-  with the IDs.
+- [open an issue](https://github.com/prometheusreengineering/minecraft-essential-data/issues/new?template=cosmetic_ids.yml)
+  there with the IDs.
 
 Once an ID is on the list, every player gets it at their next startup, without an update. Essential has to still have
 the cosmetic, though: IDs of cosmetics it deleted for good don't come back.
