@@ -16,4 +16,5 @@ verity-report/
 # the loader and its folder, for local Verity runs (.github/scripts/verity_profile.sh)
 /loader/
 /loader-src/
+/lib-src/
 /prometheus/
