@@ -240,6 +240,29 @@
                     </environmentVariables>
                 </configuration>
             </plugin>
+            <!-- Unit test coverage: target/jacoco.exec, reported to target/site/jacoco (index.html, jacoco.csv).
+                 prepare-agent sets argLine, which surefire picks up. Mixins and verity/ only run in game, so they show
+                 as uncovered here; Verity covers them. CI merges the Linux and Windows runs. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- verity-api goes into the jar, relocated: Forge 1.17+ and NeoForge refuse two jars with the same package. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
