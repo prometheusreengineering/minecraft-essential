@@ -1,0 +1,82 @@
+name: Bug report
+description: Something in Prometheus doesn't work, or breaks the game.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Bugs in Essential itself go to Essential, not here; check first that the problem goes
+        away without Prometheus.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the wardrobe
+        2. Equip ...
+        3. ...
+  - type: input
+    id: minecraft
+    attributes:
+      label: Minecraft version
+      placeholder: 1.21.11
+    validations:
+      required: true
+  - type: dropdown
+    id: loader
+    attributes:
+      label: Mod loader
+      options: [Fabric, Forge, NeoForge]
+    validations:
+      required: true
+  - type: input
+    id: prometheus
+    attributes:
+      label: Prometheus version
+      description: From the jar's name, e.g. `prometheus-1.7.2-essential.jar`.
+      placeholder: 1.7.2
+    validations:
+      required: true
+  - type: input
+    id: essential
+    attributes:
+      label: Essential version
+      description: The `Essential-Mod-Version` line of `.minecraft/essential/Essential (<loader>_<version>).jar.meta`, opened in a text editor.
+      placeholder: 1.5.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+  - type: input
+    id: launcher
+    attributes:
+      label: Launcher
+      placeholder: Official launcher, Prism, Modrinth App, ...
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Attach `logs/latest.log` (and the crash report from `crash-reports/`, if the game crashed), or paste a link
+        to it. Lines starting with `Prometheus:` are especially useful.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I'm on the latest Prometheus release.
+          required: true
+        - label: I searched the existing issues.
+          required: true
