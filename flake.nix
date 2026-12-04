@@ -14,7 +14,7 @@
                 devShells.default = pkgs.mkShell {
                 buildInputs = with pkgs; [
                     maven
-                    jdk25
+                    jdk21
                 ];
             };
         });
