@@ -69,6 +69,91 @@ jobs:
           name: prometheus-jar
           path: target/prometheus-*-essential.jar
           if-no-files-found: error
+      # So the Windows unit tests run against the same Essential build.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: essential-mock
+          path: lib/essential.mock.jar
+          if-no-files-found: error
+      # The classes too: the merged coverage report reads both runs against one set of class files.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-linux
+          path: |
+            target/jacoco.exec
+            target/classes/**/*.class
+          if-no-files-found: error
+
+  # The unit tests again on Windows: its file system behaves differently (no symlinks, moves over open files), and
+  # the Windows branches only run there.
+  windows-tests:
+    name: Unit tests (Windows)
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - uses: actions/download-artifact@v4
+        with:
+          name: essential-mock
+          path: lib
+      - name: Unit test
+        run: mvn -B test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-windows
+          path: target/jacoco.exec
+          if-no-files-found: ignore
+
+  # Merges the Linux and Windows runs into one report: the job summary has the numbers, the artifact the HTML.
+  coverage:
+    name: Coverage
+    needs: [build, windows-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-linux
+          path: linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-windows
+          path: windows
+      - name: Merge and report
+        env:
+          JACOCO: "0.8.14"
+        run: |
+          curl -fsSL --retry 3 -o jacococli.jar             "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
+          java -jar jacococli.jar merge linux/jacoco.exec windows/jacoco.exec --destfile merged.exec
+          for run in linux windows merged; do
+            exec="$run/jacoco.exec"; [ "$run" = merged ] && exec=merged.exec
+            args=()
+            [ "$run" = merged ] && args=(--html coverage-html --name "Linux and Windows")
+            # Class files compiled on Windows could differ; JaCoCo then warns and skips that run's data for them.
+            java -jar jacococli.jar report "$exec" --classfiles linux/classes --sourcefiles src/main/java               --csv "$run.csv" "${args[@]}" 2>&1 | tee "$run.log"
+            if grep -q "does not match" "$run.log"; then
+              echo "::warning::Some of the $run run's coverage didn't match the Linux class files and was left out."
+            fi
+          done
+          python3 .github/scripts/coverage_summary.py linux.csv windows.csv merged.csv >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-html
 
   # Verity's plan mode decides the runners: how many, the Linux/Windows split, which targets each gets, and the
   # cache groups. It learns run times from this workflow's last finished run.
