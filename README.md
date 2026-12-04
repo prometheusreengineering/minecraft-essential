@@ -23,22 +23,55 @@ our [loader](https://github.com/prometheusreengineering/prometheus-minecraft/rel
 
 ## Features
 
-- Unlocks ALL cosmetics and emotes.
-- Dumps ALL cosmetics and emotes data into `prometheus/essential/dumps`, in one folder shared by every instance:
-  - Windows: `%APPDATA%\.minecraft\prometheus\essential\dumps` (also for launchers like Prism)
-  - macOS: `~/Library/Application Support/prometheus/essential/dumps`
-  - Linux: `~/.local/share/prometheus/essential/dumps` (or under `$XDG_DATA_HOME`)
+- Unlocks ALL cosmetics and emotes, including ones Essential no longer sells (see below).
+- Keeps legacy cosmetics in your outfits, even though Essential's servers don't save them. Changes you make on another
+  device still win.
+- Dumps ALL cosmetics and emotes data into `prometheus/essential/dumps`, one file per cosmetic.
+- Lightweight and non-invasive. If an Essential update changes something Prometheus hooks into, that part is skipped
+  instead of crashing your game.
 
-  Set the `PROMETHEUS_FOLDER` environment variable to use another folder.
-- Keeps legacy cosmetics in your outfits. Changes you make on another device still win.
-- Lightweight and non-invasive.
+Unlocking happens in your game only. Essential's servers still save only the cosmetics you own, so other players most
+likely see only those.
 
-### Legacy (Removed) Cosmetics
+### Where Prometheus keeps its files
 
-Some cosmetics previously offered by Essential are no longer available. We have no way of unlocking those cosmetics
-unless we have the [cosmetic ID](https://github.com/prometheusreengineering/minecraft-essential-data/blob/main/cosmetics.json).
-The list picks up every cosmetic Essential's store shows within an hour, and Prometheus downloads it at startup. If you
-have cosmetic IDs that left the store before that, please consider [contributing](CONTRIBUTING.md)!
+One folder, shared by every instance and launcher:
+
+| OS      | Folder                                                                   |
+|:--------|--------------------------------------------------------------------------|
+| Windows | `%APPDATA%\.minecraft\prometheus\essential` (also when you use Prism, etc.) |
+| macOS   | `~/Library/Application Support/prometheus/essential`                     |
+| Linux   | `~/.local/share/prometheus/essential` (or under `$XDG_DATA_HOME`)         |
+
+Set the `PROMETHEUS_FOLDER` environment variable to use another folder. Inside it:
+
+- `cosmetics.json`: the legacy cosmetic IDs Prometheus asks Essential for (below).
+- `outfits.json`: the outfit changes Prometheus remembers for you on this computer.
+- `dumps/<TYPE>/<ID>.json`: every cosmetic Essential has sent you.
+
+## Legacy cosmetics
+
+Essential removes cosmetics from its store now and then, and some were only sold for a limited time. Its servers still
+have most of them, but Essential only loads a cosmetic it's asked for by ID, and it never asks for ones that aren't in
+the store. So Prometheus asks for them:
+
+1. At startup it downloads the shared list of IDs,
+   [cosmetics.json](https://github.com/prometheusreengineering/minecraft-essential-data/blob/main/cosmetics.json).
+   A job adds every cosmetic Essential's store shows to it, several times a day, and never removes one.
+2. It asks Essential for every ID on the list, and unlocks each cosmetic as it arrives. Expired limited-time cosmetics
+   show as available again.
+3. Your own copy of the list keeps every ID your game has ever seen, so nothing you've had is lost.
+
+Some limits:
+
+- Prometheus needs a cosmetic's ID. A cosmetic that left the store before the list started tracking it stays hidden
+  until someone [adds its ID](CONTRIBUTING.md#cosmetic-contributions). New IDs reach everyone at their next startup,
+  without an update.
+- If Essential deleted a cosmetic for good, its servers no longer answer for that ID, and nothing can bring it back.
+- Essential's servers don't save legacy cosmetics in outfits. Prometheus remembers them in `outfits.json`, so they stay
+  equipped on this computer, but they don't follow you to other devices.
+
+Have IDs that aren't on the list? Please [share them](CONTRIBUTING.md#cosmetic-contributions)!
 
 ## Disclaimer
 
