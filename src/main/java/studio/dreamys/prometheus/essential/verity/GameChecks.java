@@ -47,12 +47,8 @@ public final class GameChecks {
     private enum Phase { CONNECT, LOAD, SETTLE, DONE }
 
     private static final long PHASE_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(Integer.getInteger("prometheus.verity.timeout", 240));
-    /**
-     * Against the real servers every target signs in through Mojang's session server with the same account at about
-     * the same time; Mojang rate-limits that (HTTP 429) and Essential retries every 5 s, so the last ones get through
-     * minutes later. CI replays instead and sets 120 s (verity.json).
-     */
-    private static final long CONNECT_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(Integer.getInteger("prometheus.verity.connectTimeout", 900));
+    /** cm-replay on loopback answers at once; the time goes to accepting the Terms of Service and Essential's retries. */
+    private static final long CONNECT_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(Integer.getInteger("prometheus.verity.connectTimeout", 120));
     /** The server keeps sending cosmetics (legacy ones answer our request) for a while after "loaded". */
     private static final long SETTLE_NANOS = TimeUnit.SECONDS.toNanos(Integer.getInteger("prometheus.verity.settle", 15));
     private static final int SURVIVE_SECONDS = Integer.getInteger("prometheus.verity.survive", 10);
@@ -100,8 +96,7 @@ public final class GameChecks {
                     String replay = System.getProperty(VerityChecks.REPLAY_PROPERTY);
                     Verity.fail("connected to Essential's servers", "not connected after " + seconds(elapsed) + ". " + (replay != null
                             ? "Is cm-replay running at " + replay + " (and its Mojang join endpoint at minecraft.api.session.host)?"
-                            : "Is the test account signed in (VERITY_MSA_REFRESH_TOKEN), are Essential's servers up,"
-                            + " and does the log show Mojang rate-limiting (too many clients signing in at once)?"));
+                            : "Is the client signed in, and are Essential's servers up?"));
                     done();
                 }
                 return;
