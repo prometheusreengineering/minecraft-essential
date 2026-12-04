@@ -94,7 +94,7 @@
         <dependency>
             <groupId>ing.prometheusreengineer.verity</groupId>
             <artifactId>verity-api</artifactId>
-            <version>1.0.0</version>
+            <version>1.0.2</version>
         </dependency>
         <dependency>
             <groupId>gg.essential</groupId>
