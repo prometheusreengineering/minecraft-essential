@@ -24,6 +24,9 @@ on:
       - .run/**
   pull_request:
     paths-ignore: *unaffected
+  # An Essential release can break the patch with no change here, so test the latest one daily too.
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:
