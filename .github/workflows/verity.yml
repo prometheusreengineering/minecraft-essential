@@ -42,10 +42,10 @@ jobs:
     outputs:
       essential: ${{ steps.essential.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -64,19 +64,19 @@ jobs:
           echo "Essential $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Build and unit test
         run: mvn -B package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: prometheus-jar
           path: target/prometheus-*-essential.jar
           if-no-files-found: error
       # So the Windows unit tests run against the same Essential build.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: essential-mock
           path: lib/essential.mock.jar
           if-no-files-found: error
       # The classes too: the merged coverage report reads both runs against one set of class files.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-linux
           path: |
@@ -91,21 +91,21 @@ jobs:
     needs: build
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
           cache: maven
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: essential-mock
           path: lib
       - name: Unit test
         run: mvn -B test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage-windows
@@ -118,18 +118,18 @@ jobs:
     needs: [build, windows-tests]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: coverage-linux
           path: linux
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: coverage-windows
           path: windows
@@ -150,7 +150,7 @@ jobs:
             fi
           done
           python3 .github/scripts/coverage_summary.py linux.csv windows.csv merged.csv >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: coverage-html
@@ -170,10 +170,10 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       has-prepare: ${{ steps.plan.outputs.has-prepare }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: prometheus-jar
           path: target
@@ -204,10 +204,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: prometheus-jar
           path: target
@@ -234,10 +234,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: prometheus-jar
           path: target
@@ -248,7 +248,7 @@ jobs:
         run: |
           jq --arg v "$ESSENTIAL" '(.mods[] | select(.modrinth == "essential")).version = $v' verity.json > profile.json
           mv profile.json verity.json
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
