@@ -96,10 +96,11 @@
             <artifactId>verity-api</artifactId>
             <version>1.0.2</version>
         </dependency>
+        <!-- Whatever Essential build is in lib/: CI puts the latest release's Forge 1.8.9 jar there. -->
         <dependency>
             <groupId>gg.essential</groupId>
             <artifactId>essential</artifactId>
-            <version>1.5.2</version>
+            <version>latest-release</version>
             <scope>system</scope>
             <systemPath>${project.basedir}/lib/essential.mock.jar</systemPath>
         </dependency>
