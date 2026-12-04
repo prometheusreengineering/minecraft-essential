@@ -16,3 +16,11 @@ modId = "minecraft"
 mandatory = true
 versionRange = "[1.13,)"
 side = "CLIENT"
+
+[[dependencies.prometheus_essential]]
+modId = "essential"
+mandatory = false # older Forge
+type = "optional" # newer Forge; the jar in mods/ is only Essential's loader, the mod it adds declares this id
+versionRange = "(1.5.0,)" # same minimum as fabric.mod.json
+ordering = "NONE"
+side = "CLIENT"

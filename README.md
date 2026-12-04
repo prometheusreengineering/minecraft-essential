@@ -13,15 +13,24 @@ The Prometheus' patch for Essential Mod.
 | Fabric   | 1.16+    |
 | NeoForge | 1.20+    |
 
+Prometheus needs Essential newer than 1.5.0, and is checked in-game against every new Essential release. Forge 1.13+,
+NeoForge and Fabric refuse to load it with an older Essential; on Forge 1.8.9–1.12.2, an older Essential crashes the
+game on launch.
+
 Download the mod [here](https://github.com/prometheusreengineering/minecraft-essential/releases/latest), or use
 our [loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest) for auto-updates.
 
 ## Features
 
 - Unlocks ALL cosmetics and emotes.
-- Dumps ALL cosmetics and emotes data into `.minecraft/prometheus/essential/dumps`.
+- Dumps ALL cosmetics and emotes data into `prometheus/essential/dumps`, in one folder shared by every instance:
+  - Windows: `%APPDATA%\.minecraft\prometheus\essential\dumps` (also for launchers like Prism)
+  - macOS: `~/Library/Application Support/prometheus/essential/dumps`
+  - Linux: `~/.local/share/prometheus/essential/dumps` (or under `$XDG_DATA_HOME`)
+
+  Set the `PROMETHEUS_FOLDER` environment variable to use another folder.
+- Keeps legacy cosmetics in your outfits. Changes you make on another device still win.
 - Lightweight and non-invasive.
-- Compatible with all versions of Essential Mod.
 
 ### Legacy (Removed) Cosmetics
 

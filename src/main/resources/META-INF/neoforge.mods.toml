@@ -18,10 +18,10 @@ config = "prometheus.essential.mixins.json"
 
 [[dependencies.prometheus_essential]]
 modId = "essential"
-reason = "Prometheus cannot patch Essential without Essential" # essential seems to use the same mod id for stage0, 1, and 2
-type = "optional"
+reason = "Prometheus needs Essential newer than 1.5.0"
+type = "optional" # the jar in mods/ is only Essential's loader; the mod it adds declares this id with its real version
 ordering="AFTER"
-versionRange = "[1.3.6.0,)"
+versionRange = "(1.5.0,)" # same minimum as fabric.mod.json
 
 [[dependencies.prometheus_essential]]
 modId = "minecraft"
