@@ -13,8 +13,7 @@ on:
   push:
     branches: [main]
     paths-ignore: &unaffected
-      # Nothing the build or the Verity run reads. src/main/resources (cosmetics.json included) goes into the jar,
-      # so it isn't here.
+      # Nothing the build or the Verity run reads. src/main/resources goes into the jar, so it isn't here.
       - "**.md"
       - LICENSE
       # Local development setup: Nix, direnv and IntelliJ run configurations.

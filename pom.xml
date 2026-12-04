@@ -125,6 +125,10 @@
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
             </resource>
+            <!-- cosmetics.json, downloaded by the fetch-cosmetics execution below. -->
+            <resource>
+                <directory>${project.build.directory}/generated-resources/cosmetics</directory>
+            </resource>
         </resources>
 
         <plugins>
@@ -145,6 +149,38 @@
                 <artifactId>maven-antrun-plugin</artifactId>
                 <version>3.1.0</version>
                 <executions>
+                    <!-- The jar bundles minecraft-essential-data's current cosmetics.json as the offline fallback. The
+                         last good download is kept under the local repository, so builds work offline once it's
+                         there; a truncated download (no closing bracket) is ignored, and theShippedListIsValid checks
+                         the rest. -->
+                    <execution>
+                        <id>fetch-cosmetics</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <property name="cosmetics.download" location="${project.build.directory}/cosmetics.download.json"/>
+                                <property name="cosmetics.cache" location="${settings.localRepository}/.cache/prometheus/cosmetics.json"/>
+                                <delete file="${cosmetics.download}" quiet="true"/>
+                                <get src="${cosmetics.url}" dest="${cosmetics.download}" ignoreerrors="true" retries="3" maxtime="60"/>
+                                <condition property="cosmetics.source" value="${cosmetics.download}" else="${cosmetics.cache}">
+                                    <and>
+                                        <available file="${cosmetics.download}"/>
+                                        <resourcecontains resource="${cosmetics.download}" substring="]"/>
+                                    </and>
+                                </condition>
+                                <fail message="Couldn't download ${cosmetics.url}, and there's no earlier copy at ${cosmetics.cache}.">
+                                    <condition>
+                                        <not><available file="${cosmetics.source}"/></not>
+                                    </condition>
+                                </fail>
+                                <copy file="${cosmetics.source}" tofile="${cosmetics.cache}" overwrite="true"/>
+                                <copy file="${cosmetics.source}" tofile="${project.build.directory}/generated-resources/cosmetics/cosmetics.json" overwrite="true"/>
+                            </target>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>unpack-essential-libraries</id>
                         <phase>generate-test-resources</phase>
@@ -221,5 +257,7 @@
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Also EssentialCosmeticsFileData.DOWNLOAD_URL, which installed patches merge in at startup. -->
+        <cosmetics.url>https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/refs/heads/main/cosmetics.json</cosmetics.url>
     </properties>
 </project>
