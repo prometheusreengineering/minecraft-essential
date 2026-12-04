@@ -13,13 +13,13 @@ The Prometheus' patch for Essential Mod.
 | Fabric   | 1.16+    |
 | NeoForge | 1.20+    |
 
-Prometheus needs Essential newer than 1.5.0, and is checked in-game against every new Essential release. Forge 1.13+,
-NeoForge and Fabric refuse to load it with an older Essential. If Essential changes in a way Prometheus doesn't know yet,
-or on Forge 1.8.9–1.12.2 with an older Essential, the game doesn't crash: the parts that no longer fit are skipped and
-logged, until Prometheus is updated.
+Prometheus needs Essential newer than 1.5.0, and is checked in-game against every new Essential release. If Essential
+changes in a way Prometheus doesn't know yet, or with an older Essential, the game doesn't crash: the parts that no
+longer fit are skipped and logged, until Prometheus is updated.
 
-Download the mod [here](https://github.com/prometheusreengineering/minecraft-essential/releases/latest), or use
-our [loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest) for auto-updates.
+Install the [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest) in
+your `mods` folder. It downloads this patch (and keeps it up to date) when Essential is installed. The patch jar on this
+repo's releases is what the loader downloads; it doesn't load by itself.
 
 ## Features
 
