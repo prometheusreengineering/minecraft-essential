@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
       # The latest release, for compiling (MixinTargetsTest checks every target against it) and for every test job.
       - name: Fetch the latest Essential (compile-time only)
