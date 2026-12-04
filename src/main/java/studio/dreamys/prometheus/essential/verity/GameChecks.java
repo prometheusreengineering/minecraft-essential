@@ -48,9 +48,9 @@ public final class GameChecks {
 
     private static final long PHASE_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(Integer.getInteger("prometheus.verity.timeout", 240));
     /**
-     * Against the real servers (verity-live.json) every target signs in through Mojang's session server with the same
-     * account at about the same time; Mojang rate-limits that (HTTP 429) and Essential retries every 5 s, so the last
-     * ones get through minutes later. CI replays instead and sets 120 s (verity.json).
+     * Against the real servers every target signs in through Mojang's session server with the same account at about
+     * the same time; Mojang rate-limits that (HTTP 429) and Essential retries every 5 s, so the last ones get through
+     * minutes later. CI replays instead and sets 120 s (verity.json).
      */
     private static final long CONNECT_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(Integer.getInteger("prometheus.verity.connectTimeout", 900));
     /** The server keeps sending cosmetics (legacy ones answer our request) for a while after "loaded". */

@@ -22,7 +22,6 @@ on:
       - flake.lock
       - .envrc
       - .run/**
-      - verity-live.json
   pull_request:
     paths-ignore: *unaffected
   workflow_dispatch:
