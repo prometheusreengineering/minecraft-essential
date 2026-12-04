@@ -21,7 +21,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,13 +45,23 @@ class EssentialOutfitOverridesTest {
         task.run();
     };
 
+    private final AtomicLong now = new AtomicLong(TimeUnit.DAYS.toMillis(20000));
+
     private EssentialOutfitOverrides overrides() {
         file = dir.resolve("outfits.json");
-        return new EssentialOutfitOverrides(file, io);
+        return new EssentialOutfitOverrides(file, io, now::get);
     }
 
     private EssentialOutfitOverrides reload() {
-        return new EssentialOutfitOverrides(file, io);
+        return new EssentialOutfitOverrides(file, io, now::get);
+    }
+
+    private void daysPass(int days) {
+        now.addAndGet(TimeUnit.DAYS.toMillis(days));
+    }
+
+    private static List<CosmeticOutfit> one(CosmeticOutfit outfit) {
+        return Collections.singletonList(outfit);
     }
 
     private static CosmeticOutfit outfit(String id, Map<CosmeticSlot, String> equipped, Map<String, List<CosmeticSetting>> settings) {
@@ -131,11 +143,96 @@ class EssentialOutfitOverridesTest {
     void applyingWithoutChangesDoesNotSave() {
         EssentialOutfitOverrides overrides = overrides();
         overrides.putSlot("o1", "HAT", "LEGACY_HAT");
+        overrides.applyTo(one(outfit("o1", slots(), Collections.emptyMap()))); // records what the server has
         int before = writes.get();
 
-        overrides.applyTo(Collections.singletonList(outfit("o1", slots(), Collections.emptyMap())));
+        overrides.applyTo(one(outfit("o1", slots(), Collections.emptyMap())));
 
         assertEquals(before, writes.get());
+    }
+
+    @Test
+    void aSlotChangedOnAnotherDeviceWins() throws IOException {
+        EssentialOutfitOverrides overrides = overrides();
+        overrides.putSlot("o1", "HAT", "LEGACY_HAT");
+        // The server dropped the legacy cosmetic and still has the old hat.
+        assertEquals("LEGACY_HAT", overrides.applyTo(one(outfit("o1", slots(HAT, "OLD"), Collections.emptyMap())))
+                .get(0).getEquippedCosmetics().get(HAT));
+        assertEquals("LEGACY_HAT", reload().applyTo(one(outfit("o1", slots(HAT, "OLD"), Collections.emptyMap())))
+                .get(0).getEquippedCosmetics().get(HAT), "still overridden while the server is unchanged, across restarts");
+
+        // Another device equipped a different hat.
+        List<CosmeticOutfit> result = reload().applyTo(one(outfit("o1", slots(HAT, "NEW"), Collections.emptyMap())));
+
+        assertEquals("NEW", result.get(0).getEquippedCosmetics().get(HAT));
+        assertFalse(saved().has("o1"), "the override is gone");
+    }
+
+    @Test
+    void equippingOnAnotherDeviceOverAnEmptySlotWins() {
+        EssentialOutfitOverrides overrides = overrides();
+        overrides.putSlot("o1", "HAT", "LEGACY_HAT");
+        overrides.applyTo(one(outfit("o1", slots(), Collections.emptyMap())));
+
+        List<CosmeticOutfit> result = overrides.applyTo(one(outfit("o1", slots(HAT, "NEW"), Collections.emptyMap())));
+
+        assertEquals("NEW", result.get(0).getEquippedCosmetics().get(HAT));
+    }
+
+    @Test
+    void changingTheSlotAgainHereRecordsTheServerAfresh() {
+        EssentialOutfitOverrides overrides = overrides();
+        overrides.putSlot("o1", "HAT", "LEGACY_1");
+        overrides.applyTo(one(outfit("o1", slots(HAT, "OLD"), Collections.emptyMap())));
+        overrides.putSlot("o1", "HAT", "LEGACY_2");
+
+        // The server's slot differs from what was recorded for LEGACY_1, but this is LEGACY_2's first outfit.
+        List<CosmeticOutfit> result = overrides.applyTo(one(outfit("o1", slots(), Collections.emptyMap())));
+
+        assertEquals("LEGACY_2", result.get(0).getEquippedCosmetics().get(HAT));
+    }
+
+    @Test
+    void settingsChangedOnAnotherDeviceWin() {
+        EssentialOutfitOverrides overrides = overrides();
+        overrides.putSlot("o1", "HAT", "LEGACY_HAT");
+        overrides.putSettings("o1", "LEGACY_HAT", variant("LEGACY_HAT", "red"));
+        assertEquals(variant("LEGACY_HAT", "red"), overrides.applyTo(one(outfit("o1", slots(), Collections.emptyMap())))
+                .get(0).getCosmeticSettings().get("LEGACY_HAT"));
+
+        Map<String, List<CosmeticSetting>> elsewhere = new LinkedHashMap<>();
+        elsewhere.put("LEGACY_HAT", variant("LEGACY_HAT", "blue"));
+        List<CosmeticOutfit> result = overrides.applyTo(one(outfit("o1", slots(), elsewhere)));
+
+        assertEquals(variant("LEGACY_HAT", "blue"), result.get(0).getCosmeticSettings().get("LEGACY_HAT"));
+        assertEquals("LEGACY_HAT", result.get(0).getEquippedCosmetics().get(HAT), "the slot override is kept");
+    }
+
+    @Test
+    void overridesOfAnOutfitDeletedElsewhereAreForgotten() throws IOException {
+        EssentialOutfitOverrides overrides = overrides();
+        overrides.putSlot("kept", "HAT", "A");
+        overrides.putSlot("deleted", "HAT", "B");
+
+        for (int i = 0; i < 4; i++) {
+            daysPass(10);
+            overrides.applyTo(one(outfit("kept", slots(), Collections.emptyMap()))); // "deleted" is never sent
+        }
+        reload();
+
+        assertTrue(saved().has("kept"));
+        assertFalse(reload().applyTo(one(outfit("deleted", slots(), Collections.emptyMap()))).get(0)
+                .getEquippedCosmetics().containsKey(HAT), "the stale override no longer applies");
+    }
+
+    @Test
+    void timeAwayFromTheGameDoesNotExpireOverrides() {
+        overrides().putSlot("o1", "HAT", "A");
+        daysPass(365);
+
+        List<CosmeticOutfit> result = reload().applyTo(one(outfit("o1", slots(), Collections.emptyMap())));
+
+        assertEquals("A", result.get(0).getEquippedCosmetics().get(HAT));
     }
 
     @Test
@@ -232,6 +329,32 @@ class EssentialOutfitOverridesTest {
 
         assertEquals("OLD_HAT", result.get(0).getEquippedCosmetics().get(HAT));
         assertEquals("X", result.get(1).getEquippedCosmetics().get(HAT), "an empty entry is ignored");
+    }
+
+    @Test
+    void oneBadOutfitDoesNotCostTheOthers() throws IOException {
+        file = dir.resolve("outfits.json");
+        String json = "{\"good\": {\"slots\": {\"HAT\": \"A\"}}, \"number\": 5, \"wrongType\": {\"slots\": \"nope\"},"
+                + " \"nulls\": {\"slots\": {\"HAT\": null, \"CAPE\": \"C\"}, \"settings\": {\"X\": null}}}";
+        Files.write(file, json.getBytes(StandardCharsets.UTF_8));
+
+        EssentialOutfitOverrides overrides = reload();
+        List<CosmeticOutfit> result = overrides.applyTo(Arrays.asList(
+                outfit("good", slots(), Collections.emptyMap()), outfit("nulls", slots(), Collections.emptyMap())));
+
+        assertEquals(slots(HAT, "A"), result.get(0).getEquippedCosmetics());
+        assertEquals(slots(CAPE, "C"), result.get(1).getEquippedCosmetics(), "null entries are skipped, not a crash");
+        assertTrue(saved().has("good"));
+        assertFalse(saved().has("number"));
+        assertEquals(json, new String(Files.readAllBytes(dir.resolve("outfits.json.corrupt")), StandardCharsets.UTF_8),
+                "the damaged file is kept");
+    }
+
+    @Test
+    void aReadableFileIsNotBackedUp() {
+        overrides().putSlot("o1", "HAT", "A");
+        reload();
+        assertFalse(Files.exists(dir.resolve("outfits.json.corrupt")));
     }
 
     @Test
