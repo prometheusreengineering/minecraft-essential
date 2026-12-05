@@ -4,7 +4,7 @@ Want help contributing? Join the [Discord](https://discord.gg/BFDWmPfmXg)!
 
 ## Code Contributions
 
-The patch has no loader entry points or mod metadata: the [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft) adds the jar to the game's class path, registers `prometheus.essential.mixins.json` and calls [`PrometheusEssential`](src/main/java/studio/dreamys/prometheus/essential/PrometheusEssential.java) (declared in `META-INF/services`). That runs before Essential's classes load, so it must never touch them. The real work starts at [`Essential#init`](src/main/java/studio/dreamys/prometheus/essential/mixin/gg/essential/MixinEssential.java), the same on every loader.
+The patch has no loader entry points or mod metadata: the [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft) adds the jar to the game's class path, registers `prometheus.essential.mixins.json` and calls [`PrometheusEssential`](src/main/java/ing/prometheusreengineer/minecraft/essential/PrometheusEssential.java) (declared in `META-INF/services`). That runs before Essential's classes load, so it must never touch them. The real work starts at [`Essential#init`](src/main/java/ing/prometheusreengineer/minecraft/essential/mixin/gg/essential/MixinEssential.java), the same on every loader.
 
 Please use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) in your pull request titles.
 

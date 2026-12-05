@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>studio.dreamys</groupId>
+    <groupId>ing.prometheusreengineer.minecraft</groupId>
     <artifactId>prometheus</artifactId>
     <version>1.7.2-essential</version>
     <description>The Prometheus' patch for Essential Mod.</description>
@@ -276,7 +276,7 @@
                             <relocations>
                                 <relocation>
                                     <pattern>ing.prometheusreengineer.verity.api</pattern>
-                                    <shadedPattern>studio.dreamys.prometheus.essential.shadow.verity</shadedPattern>
+                                    <shadedPattern>ing.prometheusreengineer.minecraft.essential.shadow.verity</shadedPattern>
                                 </relocation>
                             </relocations>
                         </configuration>

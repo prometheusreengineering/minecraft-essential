@@ -7,7 +7,7 @@ import os
 import sys
 from collections import OrderedDict
 
-PREFIX = "studio.dreamys.prometheus.essential"
+PREFIX = "ing.prometheusreengineer.minecraft.essential"
 
 
 def read(path):
