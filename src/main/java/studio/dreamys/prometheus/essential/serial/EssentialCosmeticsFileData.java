@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@code ["a", "b", "c"]} array via Gson.
  */
 public class EssentialCosmeticsFileData {
-    private static final @NotNull Log log = Log.get("essential", "ECFD");
+    private static final @NotNull Log log = Log.get("essential", "cosmetics");
     private static final Gson GSON = new Gson();
     private static final @NotNull Type SET_TYPE = new TypeToken<LinkedHashSet<String>>() {}.getType();
     // Kept up to date, several times a day, with every id seen in Essential's store (minecraft-essential-data's record workflow).
@@ -70,7 +70,7 @@ public class EssentialCosmeticsFileData {
             log.error("cosmetics.json is corrupt, using the bundled list", e);
         } catch (Exception e) {
             // done to avoid crashing the game, cosmetics.json is only a cache of the bundled/downloaded lists
-            log.error("Failed to read cosmetics.json, using the bundled list", e);
+            log.error("could not read cosmetics.json, using the bundled list", e);
         }
         boolean fallback = loaded == null;
         this.legacyCosmetics = fallback ? readBundled() : loaded;
@@ -88,7 +88,7 @@ public class EssentialCosmeticsFileData {
         int before = ids.size();
         ids.removeIf(id -> !isValid(id));
         int dropped = before - ids.size();
-        if (dropped > 0) log.warn("Ignored %d invalid cosmetic ID(s) in %s", dropped, source);
+        if (dropped > 0) log.warn("ignored %d invalid cosmetic ID(s) in %s", dropped, source);
         return dropped;
     }
 
@@ -114,7 +114,7 @@ public class EssentialCosmeticsFileData {
                 return set;
             }
         } catch (Exception e) {
-            log.error("Failed to read the bundled cosmetics list, starting with an empty list", e);
+            log.error("could not read the bundled cosmetics list, starting with an empty list", e);
         }
         return new LinkedHashSet<>();
     }
@@ -193,7 +193,7 @@ public class EssentialCosmeticsFileData {
                 synchronized (legacyCosmetics) {
                     isLegacyCosmeticsDirty = true; // write failed; keep the change pending for a later retry
                 }
-                log.error("Failed to save cosmetics list!", e);
+                log.error("could not save the cosmetics list", e);
             }
         }
     }
@@ -220,14 +220,14 @@ public class EssentialCosmeticsFileData {
             if (cosmetics == null) throw new IOException("Downloaded cosmetics list is empty");
             int invalid = 0;
             for (String id : cosmetics) if (!isValid(id)) invalid++;
-            if (invalid > 0) log.warn("Ignored %d invalid cosmetic ID(s) in the downloaded list", invalid);
+            if (invalid > 0) log.warn("ignored %d invalid cosmetic ID(s) in the downloaded list", invalid);
             int added = addAll(cosmetics);
             if (added > 0) hasUnrequestedCosmetics.set(true);
             save();
-            log.info("Merged %d cosmetics (%d new)!", cosmetics.length - invalid, added);
+            log.info("merged %d cosmetics (%d new)", cosmetics.length - invalid, added);
             return added;
         } catch (Exception e) {
-            log.warn("Failed to merge new cosmetics!", e);
+            log.warn("could not merge the downloaded cosmetics", e);
             return -1;
         }
     }

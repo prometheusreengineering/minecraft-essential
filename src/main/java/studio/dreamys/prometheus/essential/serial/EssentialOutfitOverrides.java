@@ -46,7 +46,7 @@ import java.util.function.LongSupplier;
  */
 public class EssentialOutfitOverrides {
 
-    private static final @NotNull Log log = Log.get("essential", "EOO");
+    private static final @NotNull Log log = Log.get("essential", "outfits");
     private static final Gson GSON = new Gson();
     private static final @NotNull Type FILE_TYPE = new TypeToken<LinkedHashMap<String, OutfitOverrides>>() {}.getType();
     private static final @NotNull Type SLOTS_TYPE = new TypeToken<LinkedHashMap<String, String>>() {}.getType();
@@ -133,7 +133,7 @@ public class EssentialOutfitOverrides {
                     if (!parsed.isEmpty()) loaded.put(entry.getKey(), parsed);
                 } catch (JsonParseException | IllegalStateException | ClassCastException e) {
                     // skip just this outfit, so one bad entry doesn't cost every other outfit's overrides
-                    log.error("Skipping the unreadable overrides of outfit %s", entry.getKey(), e);
+                    log.error("skipping the unreadable overrides of outfit %s", entry.getKey(), e);
                     damaged = true;
                 }
             }
@@ -165,9 +165,9 @@ public class EssentialOutfitOverrides {
         Path backup = file.resolveSibling(file.getFileName() + ".corrupt");
         try {
             Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
-            log.warn("Kept a copy of the damaged outfits.json at %s", backup);
+            log.warn("kept a copy of the damaged outfits.json at %s", backup);
         } catch (IOException e) {
-            log.warn("Failed to back up the damaged outfits.json", e);
+            log.warn("could not back up the damaged outfits.json", e);
         }
     }
 
@@ -185,7 +185,7 @@ public class EssentialOutfitOverrides {
         for (Iterator<Map.Entry<String, OutfitOverrides>> it = loaded.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, OutfitOverrides> entry = it.next();
             if (entry.getValue().lastSeen < cutoff) {
-                log.info("Forgetting the overrides of outfit %s, which seems to be deleted", entry.getKey());
+                log.info("forgetting the overrides of outfit %s, which seems to be deleted", entry.getKey());
                 it.remove();
             }
         }
@@ -309,7 +309,7 @@ public class EssentialOutfitOverrides {
                     try {
                         modSettings = ConversionsKt.settingsToModSetting(entry.getValue());
                     } catch (RuntimeException e) {
-                        log.warn("Dropping unreadable settings override for %s", cosmeticId, e);
+                        log.warn("dropping the unreadable settings override of %s", cosmeticId, e);
                         it.remove();
                         outfitOverrides.serverSettings.remove(cosmeticId);
                         changed = true;
@@ -352,7 +352,7 @@ public class EssentialOutfitOverrides {
         try {
             return GSON.toJson(ConversionsKt.settingsToInfra(settings));
         } catch (RuntimeException e) {
-            log.debug("Can't record the server's settings", e);
+            log.debug("can't record the server's settings", e);
             return null;
         }
     }
@@ -364,7 +364,7 @@ public class EssentialOutfitOverrides {
             try {
                 json = GsonUtil.toPrettyString(overrides, FILE_TYPE);
             } catch (IOException e) {
-                log.error("Failed to serialize outfit overrides!", e);
+                log.error("could not serialize the outfit overrides", e);
                 return;
             }
         }
@@ -383,7 +383,7 @@ public class EssentialOutfitOverrides {
                 Files.deleteIfExists(tmp);
             }
         } catch (IOException e) {
-            log.error("Failed to save outfit overrides!", e);
+            log.error("could not save the outfit overrides", e);
         }
     }
 }
