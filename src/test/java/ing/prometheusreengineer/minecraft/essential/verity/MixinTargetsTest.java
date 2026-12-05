@@ -51,14 +51,16 @@ class MixinTargetsTest {
 
     @Test
     void theConfigListsEveryMixin() throws IOException {
-        List<String> mixins = VerityChecks.mixinClasses(LOADER);
+        // sorted: the config's order doesn't matter to Mixin, and IDEs sort JSON arrays
+        List<String> mixins = new ArrayList<>(VerityChecks.mixinClasses(LOADER));
+        Collections.sort(mixins);
         assertEquals(Arrays.asList(
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.MixinEssential",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.cosmetics.MixinExtensionsKt",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.cosmetics.MixinCosmeticsManager",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.cosmetics.MixinOutfitManager",
-                "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.cosmetics.MixinConversionsKt",
-                "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler"),
+                "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler",
+                "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.cosmetics.MixinConversionsKt"),
                 mixins);
     }
 
