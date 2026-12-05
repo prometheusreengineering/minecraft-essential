@@ -3,12 +3,12 @@ package ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.
 import gg.essential.mod.cosmetics.CosmeticSlot;
 import gg.essential.mod.cosmetics.settings.CosmeticSetting;
 import gg.essential.network.connectionmanager.cosmetics.OutfitManager;
+import ing.prometheusreengineer.minecraft.essential.Problems;
+import ing.prometheusreengineer.minecraft.essential.serial.EssentialOutfitOverrides;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ing.prometheusreengineer.minecraft.essential.Problems;
-import ing.prometheusreengineer.minecraft.essential.serial.EssentialOutfitOverrides;
 
 import java.util.List;
 

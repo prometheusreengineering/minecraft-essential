@@ -2,18 +2,18 @@ package ing.prometheusreengineer.minecraft.essential.verity;
 
 import gg.essential.Essential;
 import gg.essential.data.OnboardingData;
-import gg.essential.network.connectionmanager.Connection;
 import gg.essential.lib.gson.JsonElement;
 import gg.essential.lib.gson.JsonObject;
 import gg.essential.lib.gson.JsonParser;
+import gg.essential.network.connectionmanager.Connection;
+import ing.prometheusreengineer.minecraft.essential.Problems;
+import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsManager;
 import ing.prometheusreengineer.verity.api.Verity;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import ing.prometheusreengineer.minecraft.essential.Problems;
-import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsManager;
 
 import java.io.IOException;
 import java.io.InputStream;

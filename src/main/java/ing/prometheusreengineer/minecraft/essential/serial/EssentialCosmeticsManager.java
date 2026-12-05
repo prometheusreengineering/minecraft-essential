@@ -1,12 +1,12 @@
 package ing.prometheusreengineer.minecraft.essential.serial;
 
-import ing.prometheusreengineer.minecraft.log.Log;
 import gg.essential.cosmetics.model.Cosmetic;
+import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
+import ing.prometheusreengineer.minecraft.log.Log;
 import ing.prometheusreengineer.minecraft.util.io.PathUtil;
 import ing.prometheusreengineer.minecraft.util.os.OS;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

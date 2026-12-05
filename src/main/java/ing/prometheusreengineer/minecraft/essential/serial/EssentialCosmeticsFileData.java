@@ -1,13 +1,13 @@
 package ing.prometheusreengineer.minecraft.essential.serial;
 
-import ing.prometheusreengineer.minecraft.log.Log;
 import gg.essential.lib.gson.Gson;
 import gg.essential.lib.gson.JsonParseException;
 import gg.essential.lib.gson.reflect.TypeToken;
+import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
+import ing.prometheusreengineer.minecraft.log.Log;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
 
 import java.io.IOException;
 import java.io.InputStream;

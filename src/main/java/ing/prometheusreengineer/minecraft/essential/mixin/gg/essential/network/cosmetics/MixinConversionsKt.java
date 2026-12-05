@@ -2,12 +2,12 @@ package ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.
 
 import gg.essential.mod.cosmetics.CosmeticOutfit;
 import gg.essential.network.cosmetics.ConversionsKt;
+import ing.prometheusreengineer.minecraft.essential.Problems;
+import ing.prometheusreengineer.minecraft.essential.serial.EssentialOutfitOverrides;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import ing.prometheusreengineer.minecraft.essential.Problems;
-import ing.prometheusreengineer.minecraft.essential.serial.EssentialOutfitOverrides;
 
 import java.util.List;
 

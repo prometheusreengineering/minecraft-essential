@@ -1,6 +1,5 @@
 package ing.prometheusreengineer.minecraft.essential.serial;
 
-import ing.prometheusreengineer.minecraft.log.Log;
 import gg.essential.lib.gson.Gson;
 import gg.essential.lib.gson.JsonElement;
 import gg.essential.lib.gson.JsonObject;
@@ -10,9 +9,10 @@ import gg.essential.mod.cosmetics.CosmeticOutfit;
 import gg.essential.mod.cosmetics.CosmeticSlot;
 import gg.essential.mod.cosmetics.settings.CosmeticSetting;
 import gg.essential.network.cosmetics.ConversionsKt;
+import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
+import ing.prometheusreengineer.minecraft.log.Log;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
