@@ -8,8 +8,8 @@
         "gg.essential.cosmetics.MixinExtensionsKt",
         "gg.essential.network.connectionmanager.cosmetics.MixinCosmeticsManager",
         "gg.essential.network.connectionmanager.cosmetics.MixinOutfitManager",
-        "gg.essential.network.cosmetics.MixinConversionsKt",
-        "gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler"
+        "gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler",
+        "gg.essential.network.cosmetics.MixinConversionsKt"
     ],
     "injectors": {
         "defaultRequire": 0

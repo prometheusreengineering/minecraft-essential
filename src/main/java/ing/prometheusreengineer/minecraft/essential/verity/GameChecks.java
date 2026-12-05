@@ -9,11 +9,11 @@ import gg.essential.network.connectionmanager.ConnectionManager;
 import gg.essential.network.connectionmanager.cosmetics.CosmeticsManager;
 import gg.essential.network.cosmetics.ConversionsKt;
 import gg.essential.network.cosmetics.Cosmetic;
-import ing.prometheusreengineer.verity.api.Verity;
 import ing.prometheusreengineer.minecraft.essential.Problems;
 import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsFileData;
 import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsManager;
 import ing.prometheusreengineer.minecraft.essential.serial.EssentialOutfitOverrides;
+import ing.prometheusreengineer.verity.api.Verity;
 
 import java.io.IOException;
 import java.io.InputStream;

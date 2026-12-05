@@ -3,13 +3,13 @@ package ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.
 import gg.essential.connectionmanager.common.packet.cosmetic.ServerCosmeticsPopulatePacket;
 import gg.essential.cosmetics.model.Cosmetic;
 import gg.essential.network.connectionmanager.handler.cosmetics.ServerCosmeticsPopulatePacketHandler;
+import ing.prometheusreengineer.minecraft.essential.Problems;
+import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ing.prometheusreengineer.minecraft.essential.Problems;
-import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsManager;
 
 @Mixin(value = ServerCosmeticsPopulatePacketHandler.class, remap = false)
 public class MixinServerCosmeticsPopulatePacketHandler {
