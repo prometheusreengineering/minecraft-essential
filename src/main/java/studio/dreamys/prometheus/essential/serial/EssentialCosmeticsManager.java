@@ -1,5 +1,6 @@
 package studio.dreamys.prometheus.essential.serial;
 
+import ing.prometheusreengineer.minecraft.log.Log;
 import gg.essential.cosmetics.model.Cosmetic;
 import ing.prometheusreengineer.minecraft.util.io.PathUtil;
 import ing.prometheusreengineer.minecraft.util.os.OS;
@@ -18,8 +19,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Predicate;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -27,7 +26,7 @@ import java.util.stream.Stream;
 public class EssentialCosmeticsManager {
     private EssentialCosmeticsManager() {}
 
-    private static final @NotNull Logger logger = Logger.getLogger("Prometheus - ECM");
+    private static final @NotNull Log log = Log.get("essential", "ECM");
 
     /**
      * Instance-specific folder for all prometheus patches. This sits inside .minecraft
@@ -55,7 +54,7 @@ public class EssentialCosmeticsManager {
             }
         }
         if (windows) { // Windows doesn't support symlinks
-            logger.info("Windows machine, skipping symlinks!");
+            log.info("Windows machine, skipping symlinks!");
             Files.createDirectories(essential); // this is the local folder
             return;
         }
@@ -80,7 +79,7 @@ public class EssentialCosmeticsManager {
         if (!Files.exists(migrated)) {
             Files.move(localFolder, migrated);
         }
-        logger.info("Migrated " + localFolder.toAbsolutePath() + " to " + essential);
+        log.info("Migrated %s to %s", localFolder.toAbsolutePath(), essential);
     }
 
     // called by MixinEssential
@@ -89,10 +88,10 @@ public class EssentialCosmeticsManager {
             setupFolders(PROMETHEUS_FOLDER, PROMETHEUS_ESSENTIAL_FOLDER, OS.isOnWindows());
         } catch (IOException e) {
             // done to avoid crashing the game, dumps and the cosmetics list just won't be saved
-            logger.log(Level.SEVERE, "Failed to set up the prometheus folder!", e);
+            log.error("Failed to set up the prometheus folder!", e);
         }
         EssentialCosmeticsFileData.downloadCosmeticsList();
-        logger.info("Loaded cosmetics!");
+        log.info("Loaded cosmetics!");
     }
 
     /** Creates the folders and migrates old layouts; {@code local} is the instance's folder, {@code essential} the global one. */
@@ -166,15 +165,15 @@ public class EssentialCosmeticsManager {
     public static void addCosmetic(@NotNull Cosmetic cosmetic) {
         String id = cosmetic.getId();
         if (!isValidCosmeticId(id)) {
-            logger.fine("Excluding cosmetic " + id);
+            log.debug("Excluding cosmetic %s", id);
             return;
         }
-        logger.fine("Saving " + id + "!");
+        log.debug("Saving %s!", id);
         EssentialCosmeticsFileData.addCosmetic(id);
         String type = cosmetic.getType();
         Path dump = dumpPath(DUMPS_PATH, type, id);
         if (dump == null) {
-            logger.fine("Not dumping cosmetic " + id + " with unexpected type " + type);
+            log.debug("Not dumping cosmetic %s with unexpected type %s", id, type);
             return;
         }
         IO_EXECUTOR.execute(() -> dumpCosmetic(cosmetic, dump));
@@ -189,7 +188,7 @@ public class EssentialCosmeticsManager {
             Files.createDirectories(dump.getParent());
             Files.write(dump, json);
         } catch (IOException e) {
-            logger.log(Level.SEVERE, "Failed to dump cosmetic " + cosmetic.getId(), e);
+            log.error("Failed to dump cosmetic %s", cosmetic.getId(), e);
         }
     }
 
