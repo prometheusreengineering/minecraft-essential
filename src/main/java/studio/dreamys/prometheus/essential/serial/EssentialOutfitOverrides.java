@@ -133,17 +133,18 @@ public class EssentialOutfitOverrides {
                     if (!parsed.isEmpty()) loaded.put(entry.getKey(), parsed);
                 } catch (JsonParseException | IllegalStateException | ClassCastException e) {
                     // skip just this outfit, so one bad entry doesn't cost every other outfit's overrides
-                    log.error("skipping the unreadable overrides of outfit %s", entry.getKey(), e);
+                    log.warn("outfit %s: overrides unreadable, skipped: %s", entry.getKey(), e.toString());
                     damaged = true;
                 }
             }
         } catch (IOException | JsonParseException | IllegalStateException e) {
             // done to avoid crashing future launches
-            log.error("outfits.json is unreadable, starting with no overrides", e);
+            log.warn("outfits.json: unreadable, starting with no overrides: %s", e.toString());
             damaged = true;
         }
         if (damaged) backUp(file);
         prune(loaded, now);
+        log.info("outfits.json: loaded the overrides of %d outfit(s)", loaded.size());
         return loaded;
     }
 
@@ -165,9 +166,9 @@ public class EssentialOutfitOverrides {
         Path backup = file.resolveSibling(file.getFileName() + ".corrupt");
         try {
             Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
-            log.warn("kept a copy of the damaged outfits.json at %s", backup);
+            log.warn("outfits.json: damaged, kept a copy at %s", backup);
         } catch (IOException e) {
-            log.warn("could not back up the damaged outfits.json", e);
+            log.warn("outfits.json: damaged, could not keep a copy: %s", e.toString());
         }
     }
 
@@ -185,7 +186,7 @@ public class EssentialOutfitOverrides {
         for (Iterator<Map.Entry<String, OutfitOverrides>> it = loaded.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, OutfitOverrides> entry = it.next();
             if (entry.getValue().lastSeen < cutoff) {
-                log.info("forgetting the overrides of outfit %s, which seems to be deleted", entry.getKey());
+                log.info("outfit %s: not sent for %d days, deleted elsewhere, overrides forgotten", entry.getKey(), TimeUnit.MILLISECONDS.toDays(STALE_AFTER_MS));
                 it.remove();
             }
         }
@@ -202,6 +203,8 @@ public class EssentialOutfitOverrides {
             // unequipping is always persisted by the server, so there's nothing to remember
             if (cosmeticId == null) outfit.slots.remove(slotId);
             else outfit.slots.put(slotId, cosmeticId);
+            if (cosmeticId == null) log.info("outfit %s: slot %s unequipped, no override needed", outfitId, slotId);
+            else log.info("outfit %s: slot %s overridden with %s", outfitId, slotId, cosmeticId);
             outfit.serverSlots.remove(slotId); // a new change: record what the server has the next time it sends this
             if (outfit.isEmpty()) overrides.remove(outfitId);
         }
@@ -220,6 +223,8 @@ public class EssentialOutfitOverrides {
             // an empty list is how Essential clears settings, which the server persists fine
             if (infra.isEmpty()) outfit.settings.remove(cosmeticId);
             else outfit.settings.put(cosmeticId, infra);
+            if (infra.isEmpty()) log.info("outfit %s: settings of %s cleared, no override needed", outfitId, cosmeticId);
+            else log.info("outfit %s: settings of %s overridden (%d setting(s))", outfitId, cosmeticId, infra.size());
             outfit.serverSettings.remove(cosmeticId);
             if (outfit.isEmpty()) overrides.remove(outfitId);
         }
@@ -245,7 +250,10 @@ public class EssentialOutfitOverrides {
         synchronized (overrides) {
             removed = overrides.remove(outfitId) != null;
         }
-        if (removed) save();
+        if (removed) {
+            log.info("outfit %s: deleted, overrides forgotten", outfitId);
+            save();
+        }
     }
 
     // called by MixinConversionsKt with the outfits the server just sent
@@ -277,6 +285,7 @@ public class EssentialOutfitOverrides {
                     CosmeticSlot slot = CosmeticSlot.Companion.of(slotId);
                     String theirs = equipped.get(slot);
                     if (entry.getValue().equals(theirs)) {
+                        log.info("outfit %s: slot %s saved by the server, override dropped", outfit.getId(), slotId);
                         it.remove(); // server persisted it, no need to keep overriding
                         outfitOverrides.serverSlots.remove(slotId);
                         changed = true;
@@ -287,11 +296,13 @@ public class EssentialOutfitOverrides {
                     if (recorded == null) {
                         changed = true; // first time the server sent this outfit since the change
                     } else if (!recorded.equals(current)) {
+                        log.info("outfit %s: slot %s changed on another device (now %s), override dropped", outfit.getId(), slotId, current);
                         it.remove(); // the server's slot changed since, so it was changed on another device: that wins
                         outfitOverrides.serverSlots.remove(slotId);
                         changed = true;
                         continue;
                     }
+                    log.info("outfit %s: slot %s kept as %s (the server has %s)", outfit.getId(), slotId, entry.getValue(), current);
                     equipped.put(slot, entry.getValue());
                 }
 
@@ -300,6 +311,7 @@ public class EssentialOutfitOverrides {
                     Map.Entry<String, List<gg.essential.cosmetics.model.CosmeticSetting>> entry = it.next();
                     String cosmeticId = entry.getKey();
                     if (!equipped.containsValue(cosmeticId)) {
+                        log.info("outfit %s: %s no longer worn, settings override dropped", outfit.getId(), cosmeticId);
                         it.remove(); // cosmetic isn't worn anymore, Essential drops its settings too
                         outfitOverrides.serverSettings.remove(cosmeticId);
                         changed = true;
@@ -309,7 +321,7 @@ public class EssentialOutfitOverrides {
                     try {
                         modSettings = ConversionsKt.settingsToModSetting(entry.getValue());
                     } catch (RuntimeException e) {
-                        log.warn("dropping the unreadable settings override of %s", cosmeticId, e);
+                        log.error("outfit %s: settings override of %s unreadable, dropped", outfit.getId(), cosmeticId, e);
                         it.remove();
                         outfitOverrides.serverSettings.remove(cosmeticId);
                         changed = true;
@@ -317,6 +329,7 @@ public class EssentialOutfitOverrides {
                     }
                     List<CosmeticSetting> theirs = settings.get(cosmeticId);
                     if (Objects.equals(modSettings, theirs)) {
+                        log.info("outfit %s: settings of %s saved by the server, override dropped", outfit.getId(), cosmeticId);
                         it.remove(); // server persisted it, no need to keep overriding
                         outfitOverrides.serverSettings.remove(cosmeticId);
                         changed = true;
@@ -328,12 +341,14 @@ public class EssentialOutfitOverrides {
                         if (recorded == null) {
                             changed = true;
                         } else if (!recorded.equals(current)) {
+                            log.info("outfit %s: settings of %s changed on another device, override dropped", outfit.getId(), cosmeticId);
                             it.remove(); // changed on another device since, as with slots
                             outfitOverrides.serverSettings.remove(cosmeticId);
                             changed = true;
                             continue;
                         }
                     }
+                    log.info("outfit %s: settings of %s kept (%d setting(s))", outfit.getId(), cosmeticId, modSettings.size());
                     settings.put(cosmeticId, modSettings);
                 }
 
@@ -352,7 +367,7 @@ public class EssentialOutfitOverrides {
         try {
             return GSON.toJson(ConversionsKt.settingsToInfra(settings));
         } catch (RuntimeException e) {
-            log.debug("can't record the server's settings", e);
+            log.debug("server settings: can't be recorded", e);
             return null;
         }
     }
@@ -364,7 +379,7 @@ public class EssentialOutfitOverrides {
             try {
                 json = GsonUtil.toPrettyString(overrides, FILE_TYPE);
             } catch (IOException e) {
-                log.error("could not serialize the outfit overrides", e);
+                log.error("outfits.json: could not serialize the overrides", e);
                 return;
             }
         }
@@ -383,7 +398,7 @@ public class EssentialOutfitOverrides {
                 Files.deleteIfExists(tmp);
             }
         } catch (IOException e) {
-            log.error("could not save the outfit overrides", e);
+            log.warn("outfits.json: could not save: %s", e.toString());
         }
     }
 }

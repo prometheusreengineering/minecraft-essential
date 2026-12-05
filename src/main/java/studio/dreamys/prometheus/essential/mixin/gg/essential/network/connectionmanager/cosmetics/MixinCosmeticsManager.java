@@ -16,12 +16,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import studio.dreamys.prometheus.essential.Logs;
 import studio.dreamys.prometheus.essential.Problems;
 import studio.dreamys.prometheus.essential.serial.EssentialCosmeticsFileData;
 import studio.dreamys.prometheus.essential.verity.GameChecks;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 @Mixin(value = CosmeticsManager.class, remap = false)
@@ -79,7 +81,10 @@ public abstract class MixinCosmeticsManager {
             legacyRequestPending = false;
             // Requesting legacy/expired cosmetics through InfraCosmeticsData (instead of sending the packet ourselves) marks
             // them as active requests, so cosmeticsLoaded waits for them and outfits are applied with them already present.
-            infraCosmeticsData.requestCosmeticsIfMissing(EssentialCosmeticsFileData.getCosmetics());
+            Set<String> legacy = EssentialCosmeticsFileData.getCosmetics();
+            Logs.UNLOCK.info("legacy cosmetics: requesting the missing ones of %d known ID(s)%s", legacy.size(),
+                    downloadedNew ? ", new ones were downloaded" : "");
+            infraCosmeticsData.requestCosmeticsIfMissing(legacy);
         }
     }
 
@@ -109,6 +114,8 @@ public abstract class MixinCosmeticsManager {
         boolean receivedUnlockPacket = this.receivedUnlockPacket;
         try {
             addUnlockedCosmeticsData(unlocks);
+            Logs.UNLOCK.info("cosmetics: unlocked %d", unlocks.size());
+            if (Logs.UNLOCK.isDebugEnabled()) Logs.UNLOCK.debug("cosmetics: unlocked %s", unlocks.keySet());
         } finally {
             this.receivedUnlockPacket = receivedUnlockPacket;
         }

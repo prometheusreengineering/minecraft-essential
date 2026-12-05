@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -54,7 +55,7 @@ public class EssentialCosmeticsManager {
             }
         }
         if (windows) { // Windows doesn't support symlinks
-            log.info("windows, skipping symlinks");
+            log.info("folder: windows, using %s without a symlink", essential);
             Files.createDirectories(essential); // this is the local folder
             return;
         }
@@ -79,7 +80,7 @@ public class EssentialCosmeticsManager {
         if (!Files.exists(migrated)) {
             Files.move(localFolder, migrated);
         }
-        log.info("migrated %s to %s", localFolder.toAbsolutePath(), essential);
+        log.info("folder: migrated %s to %s", localFolder.toAbsolutePath(), essential);
     }
 
     // called by MixinEssential
@@ -88,10 +89,10 @@ public class EssentialCosmeticsManager {
             setupFolders(PROMETHEUS_FOLDER, PROMETHEUS_ESSENTIAL_FOLDER, OS.isOnWindows());
         } catch (IOException e) {
             // done to avoid crashing the game, dumps and the cosmetics list just won't be saved
-            log.error("could not set up the prometheus folder", e);
+            log.warn("folder: could not set up %s, dumps and cosmetics.json won't be saved: %s", PROMETHEUS_ESSENTIAL_FOLDER, e.toString());
         }
+        log.info("folder: %s", PROMETHEUS_ESSENTIAL_FOLDER);
         EssentialCosmeticsFileData.downloadCosmeticsList();
-        log.info("started");
     }
 
     /** Creates the folders and migrates old layouts; {@code local} is the instance's folder, {@code essential} the global one. */
@@ -161,19 +162,25 @@ public class EssentialCosmeticsManager {
         IO_EXECUTOR.execute(task);
     }
 
+    /** Cosmetics recorded since the last populate packet ended (main thread only). */
+    private static int received;
+    /** Dumps written since the last populate packet's summary (IO thread). */
+    private static final AtomicInteger dumped = new AtomicInteger();
+
     // Called by MixinServerCosmeticsPopulatePacketHandler once for every cosmetic (on the main thread).
     public static void addCosmetic(@NotNull Cosmetic cosmetic) {
         String id = cosmetic.getId();
         if (!isValidCosmeticId(id)) {
-            log.debug("excluding cosmetic %s", id);
+            log.debug("cosmetic %s: invalid ID, not recorded", id);
             return;
         }
-        log.debug("saving %s", id);
+        received++;
+        log.debug("cosmetic %s: recorded", id);
         EssentialCosmeticsFileData.addCosmetic(id);
         String type = cosmetic.getType();
         Path dump = dumpPath(DUMPS_PATH, type, id);
         if (dump == null) {
-            log.debug("not dumping cosmetic %s with unexpected type %s", id, type);
+            log.debug("cosmetic %s: unexpected type %s, not dumped", id, type);
             return;
         }
         IO_EXECUTOR.execute(() -> dumpCosmetic(cosmetic, dump));
@@ -187,13 +194,23 @@ public class EssentialCosmeticsManager {
             if (Files.exists(dump) && Arrays.equals(Files.readAllBytes(dump), json)) return;
             Files.createDirectories(dump.getParent());
             Files.write(dump, json);
+            dumped.incrementAndGet();
+            log.debug("cosmetic %s: dumped to %s", cosmetic.getId(), dump);
         } catch (IOException e) {
-            log.error("could not dump cosmetic %s", cosmetic.getId(), e);
+            log.warn("cosmetic %s: could not dump: %s", cosmetic.getId(), e.toString());
         }
     }
 
     // Called by MixinServerCosmeticsPopulatePacketHandler after the populate loop completes.
     public static void flushCosmetics() {
+        int count = received;
+        received = 0;
+        log.info("populate: received %d cosmetic(s)", count);
         IO_EXECUTOR.execute(EssentialCosmeticsFileData::saveCosmetics); // no-op if the list didn't change
+        // after this packet's dumps, the IO thread being single
+        IO_EXECUTOR.execute(() -> {
+            int written = dumped.getAndSet(0);
+            if (written > 0) log.info("dumps: wrote %d new or changed cosmetic(s)", written);
+        });
     }
 }

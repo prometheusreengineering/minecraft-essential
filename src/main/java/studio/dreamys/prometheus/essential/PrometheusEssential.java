@@ -13,6 +13,6 @@ import ing.prometheusreengineer.minecraft.patch.PrometheusPatch;
 public class PrometheusEssential implements PrometheusPatch {
     @Override
     public void init(PatchContext context) {
-        context.log().info("loaded on %s by core %s", context.platform(), context.coreVersion());
+        context.log().info("patch: initialized on %s, core %s", context.platform(), context.coreVersion());
     }
 }
