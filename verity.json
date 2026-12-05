@@ -1,11 +1,11 @@
 {
   "name": "prometheus-essential",
-  "description": "Prometheus with the latest Essential release on each Minecraft version and loader it ships for on Modrinth, against cm-replay on loopback instead of Essential's servers: no account and no Mojang sign-in. cm-replay and its recording come from minecraft-essential-data's snapshot branch (recorded several times a day). prometheus.verity.cm points Essential at cm-replay (VerityChecks.redirect), and minecraft.api.session.host sends its pre-connect Mojang join to cm-replay too. CI pins the latest Essential release in, exactly: older builds like 1.4.1.1 don't work with Prometheus, so only targets with that build run.",
+  "description": "The Prometheus loader (only stage 0 is installed; .github/scripts/verity_profile.sh points it at the core and this patch) with the latest Essential release on each Minecraft version and loader it ships for on Modrinth, against cm-replay on loopback instead of Essential's servers: no account and no Mojang sign-in. cm-replay and its recording come from minecraft-essential-data's snapshot branch (recorded several times a day). prometheus.verity.cm points Essential at cm-replay (VerityChecks.redirect), and minecraft.api.session.host sends its pre-connect Mojang join to cm-replay too. CI pins the latest Essential release in, exactly: older builds like 1.4.1.1 don't work with Prometheus, so only targets with that build run.",
   "targets": [
     { "select": { "modrinth": ["essential"] } }
   ],
   "mods": [
-    { "path": "target/prometheus-*-essential.jar" },
+    { "path": "loader/prometheus-*-minecraft.jar", "match": "always" },
     { "modrinth": "essential" }
   ],
   "jvm": {

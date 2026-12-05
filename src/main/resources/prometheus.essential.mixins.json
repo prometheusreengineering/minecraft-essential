@@ -1,15 +1,15 @@
 {
     "required": false,
-    "package": "studio.dreamys.prometheus.essential.mixin",
+    "package": "ing.prometheusreengineer.minecraft.essential.mixin",
     "compatibilityLevel": "JAVA_8",
-    "plugin": "studio.dreamys.prometheus.essential.MixinAudit",
+    "plugin": "ing.prometheusreengineer.minecraft.essential.MixinAudit",
     "mixins": [
         "gg.essential.MixinEssential",
         "gg.essential.cosmetics.MixinExtensionsKt",
         "gg.essential.network.connectionmanager.cosmetics.MixinCosmeticsManager",
         "gg.essential.network.connectionmanager.cosmetics.MixinOutfitManager",
-        "gg.essential.network.cosmetics.MixinConversionsKt",
-        "gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler"
+        "gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler",
+        "gg.essential.network.cosmetics.MixinConversionsKt"
     ],
     "injectors": {
         "defaultRequire": 0

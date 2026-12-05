@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>studio.dreamys</groupId>
+    <groupId>ing.prometheusreengineer.minecraft</groupId>
     <artifactId>prometheus</artifactId>
     <version>1.7.2-essential</version>
     <description>The Prometheus' patch for Essential Mod.</description>
@@ -17,10 +17,6 @@
         <repository>
             <id>prometheus</id>
             <url>https://maven.prometheusreengineer.ing/</url>
-        </repository>
-        <repository>
-            <id>cootshk.dev</id>
-            <url>https://cootshk.dev/maven/</url>
         </repository>
     </repositories>
 
@@ -79,16 +75,12 @@
             <version>9.7.1</version>
             <scope>provided</scope>
         </dependency>
+        <!-- the Prometheus loader's core puts its copy on the game's class path -->
         <dependency>
-            <groupId>net.fabricmc</groupId>
-            <artifactId>fabric-loader</artifactId>
-            <version>0.16.14</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>dev.cootshk</groupId>
-            <artifactId>universalfml</artifactId>
-            <version>1.0.0</version>
+            <groupId>ing.prometheusreengineer.minecraft</groupId>
+            <artifactId>minecraft-lib</artifactId>
+            <!-- compile time only: the API patches use; the game runs the core's copy -->
+            <version>1.1.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -284,7 +276,7 @@
                             <relocations>
                                 <relocation>
                                     <pattern>ing.prometheusreengineer.verity.api</pattern>
-                                    <shadedPattern>studio.dreamys.prometheus.essential.shadow.verity</shadedPattern>
+                                    <shadedPattern>ing.prometheusreengineer.minecraft.essential.shadow.verity</shadedPattern>
                                 </relocation>
                             </relocations>
                         </configuration>
