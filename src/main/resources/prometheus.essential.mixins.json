@@ -1,8 +1,8 @@
 {
     "required": false,
-    "package": "studio.dreamys.prometheus.essential.mixin",
+    "package": "ing.prometheusreengineer.minecraft.essential.mixin",
     "compatibilityLevel": "JAVA_8",
-    "plugin": "studio.dreamys.prometheus.essential.MixinAudit",
+    "plugin": "ing.prometheusreengineer.minecraft.essential.MixinAudit",
     "mixins": [
         "gg.essential.MixinEssential",
         "gg.essential.cosmetics.MixinExtensionsKt",
