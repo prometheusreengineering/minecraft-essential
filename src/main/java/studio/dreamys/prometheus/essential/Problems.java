@@ -1,5 +1,6 @@
 package studio.dreamys.prometheus.essential;
 
+import ing.prometheusreengineer.minecraft.log.Log;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -8,8 +9,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * What broke because Essential changed under us: a mixin that didn't apply, an injection that found nothing, or a hook
@@ -20,7 +19,7 @@ import java.util.logging.Logger;
  * loaded by different class loaders (ModLauncher), each with its own copy of this class, but they share one JVM.
  */
 public final class Problems {
-    private static final @NotNull Logger logger = Logger.getLogger("Prometheus");
+    private static final @NotNull Log log = Log.get("essential");
     static final @NotNull String PROBLEMS = "prometheus.problems";
     static final @NotNull String APPLIED = "prometheus.mixins.applied";
 
@@ -34,8 +33,8 @@ public final class Problems {
     public static void report(@NotNull String where, @Nullable Throwable cause) {
         try {
             if (!add(PROBLEMS, where)) return;
-            logger.log(Level.SEVERE, "Prometheus: " + where + " failed, most likely because Essential changed. The game keeps"
-                    + " running without it; please update Prometheus.", cause);
+            log.error("%s failed, most likely because Essential changed. The game keeps running without it; please update"
+                    + " Prometheus.", where, cause);
         } catch (Throwable ignored) {
             // reporting must never be what breaks the game
         }
