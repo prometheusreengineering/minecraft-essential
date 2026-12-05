@@ -33,8 +33,8 @@ public final class Problems {
     public static void report(@NotNull String where, @Nullable Throwable cause) {
         try {
             if (!add(PROBLEMS, where)) return;
-            log.error("%s failed, most likely because essential changed; the game keeps running without it, please update"
-                    + " prometheus", where, cause);
+            log.error("%s: failed, most likely because essential changed; the game keeps running without it, please"
+                    + " update prometheus", where, cause);
         } catch (Throwable ignored) {
             // reporting must never be what breaks the game
         }

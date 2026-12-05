@@ -67,15 +67,16 @@ public class EssentialCosmeticsFileData {
             String json = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
             loaded = GSON.fromJson(json, SET_TYPE);
         } catch (JsonParseException e) {
-            log.error("cosmetics.json is corrupt, using the bundled list", e);
+            log.warn("cosmetics.json: corrupt, using the bundled list: %s", e.toString());
         } catch (Exception e) {
             // done to avoid crashing the game, cosmetics.json is only a cache of the bundled/downloaded lists
-            log.error("could not read cosmetics.json, using the bundled list", e);
+            log.warn("cosmetics.json: unreadable, using the bundled list: %s", e.toString());
         }
         boolean fallback = loaded == null;
         this.legacyCosmetics = fallback ? readBundled() : loaded;
         // overwrite a broken file, or one with invalid entries (e.g. edited by hand), on the next save
         this.isLegacyCosmeticsDirty = fallback || dropInvalid(legacyCosmetics, "cosmetics.json") > 0;
+        log.info("cosmetics.json: %d legacy cosmetic ID(s)%s", legacyCosmetics.size(), fallback ? " (from the bundled list)" : "");
     }
 
     /** Whether an entry from a file or download is a cosmetic ID we can keep (a JSON null or junk isn't). */
@@ -88,7 +89,7 @@ public class EssentialCosmeticsFileData {
         int before = ids.size();
         ids.removeIf(id -> !isValid(id));
         int dropped = before - ids.size();
-        if (dropped > 0) log.warn("ignored %d invalid cosmetic ID(s) in %s", dropped, source);
+        if (dropped > 0) log.warn("%s: ignored %d invalid cosmetic ID(s)", source, dropped);
         return dropped;
     }
 
@@ -110,11 +111,11 @@ public class EssentialCosmeticsFileData {
             if (in == null) throw new IOException("Bundled cosmetics.json not found!");
             Set<String> set = GSON.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), SET_TYPE);
             if (set != null) {
-                dropInvalid(set, "the bundled list");
+                dropInvalid(set, "bundled cosmetics.json");
                 return set;
             }
         } catch (Exception e) {
-            log.error("could not read the bundled cosmetics list, starting with an empty list", e);
+            log.error("bundled cosmetics.json: unreadable, starting with no legacy cosmetics", e);
         }
         return new LinkedHashSet<>();
     }
@@ -193,7 +194,7 @@ public class EssentialCosmeticsFileData {
                 synchronized (legacyCosmetics) {
                     isLegacyCosmeticsDirty = true; // write failed; keep the change pending for a later retry
                 }
-                log.error("could not save the cosmetics list", e);
+                log.warn("cosmetics.json: could not save, retrying on the next change: %s", e.toString());
             }
         }
     }
@@ -220,14 +221,14 @@ public class EssentialCosmeticsFileData {
             if (cosmetics == null) throw new IOException("Downloaded cosmetics list is empty");
             int invalid = 0;
             for (String id : cosmetics) if (!isValid(id)) invalid++;
-            if (invalid > 0) log.warn("ignored %d invalid cosmetic ID(s) in the downloaded list", invalid);
+            if (invalid > 0) log.warn("downloaded cosmetics.json: ignored %d invalid cosmetic ID(s)", invalid);
             int added = addAll(cosmetics);
             if (added > 0) hasUnrequestedCosmetics.set(true);
             save();
-            log.info("merged %d cosmetics (%d new)", cosmetics.length - invalid, added);
+            log.info("downloaded cosmetics.json: merged %d legacy cosmetic ID(s), %d new", cosmetics.length - invalid, added);
             return added;
         } catch (Exception e) {
-            log.warn("could not merge the downloaded cosmetics", e);
+            log.warn("downloaded cosmetics.json: could not merge, keeping the local list: %s", e.toString());
             return -1;
         }
     }
