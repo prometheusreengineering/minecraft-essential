@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 public class EssentialCosmeticsManager {
     private EssentialCosmeticsManager() {}
 
-    private static final @NotNull Log log = Log.get("essential", "ECM");
+    private static final @NotNull Log log = Log.get("essential", "dumps");
 
     /**
      * Instance-specific folder for all prometheus patches. This sits inside .minecraft
@@ -54,7 +54,7 @@ public class EssentialCosmeticsManager {
             }
         }
         if (windows) { // Windows doesn't support symlinks
-            log.info("Windows machine, skipping symlinks!");
+            log.info("windows, skipping symlinks");
             Files.createDirectories(essential); // this is the local folder
             return;
         }
@@ -79,7 +79,7 @@ public class EssentialCosmeticsManager {
         if (!Files.exists(migrated)) {
             Files.move(localFolder, migrated);
         }
-        log.info("Migrated %s to %s", localFolder.toAbsolutePath(), essential);
+        log.info("migrated %s to %s", localFolder.toAbsolutePath(), essential);
     }
 
     // called by MixinEssential
@@ -88,10 +88,10 @@ public class EssentialCosmeticsManager {
             setupFolders(PROMETHEUS_FOLDER, PROMETHEUS_ESSENTIAL_FOLDER, OS.isOnWindows());
         } catch (IOException e) {
             // done to avoid crashing the game, dumps and the cosmetics list just won't be saved
-            log.error("Failed to set up the prometheus folder!", e);
+            log.error("could not set up the prometheus folder", e);
         }
         EssentialCosmeticsFileData.downloadCosmeticsList();
-        log.info("Loaded cosmetics!");
+        log.info("started");
     }
 
     /** Creates the folders and migrates old layouts; {@code local} is the instance's folder, {@code essential} the global one. */
@@ -165,15 +165,15 @@ public class EssentialCosmeticsManager {
     public static void addCosmetic(@NotNull Cosmetic cosmetic) {
         String id = cosmetic.getId();
         if (!isValidCosmeticId(id)) {
-            log.debug("Excluding cosmetic %s", id);
+            log.debug("excluding cosmetic %s", id);
             return;
         }
-        log.debug("Saving %s!", id);
+        log.debug("saving %s", id);
         EssentialCosmeticsFileData.addCosmetic(id);
         String type = cosmetic.getType();
         Path dump = dumpPath(DUMPS_PATH, type, id);
         if (dump == null) {
-            log.debug("Not dumping cosmetic %s with unexpected type %s", id, type);
+            log.debug("not dumping cosmetic %s with unexpected type %s", id, type);
             return;
         }
         IO_EXECUTOR.execute(() -> dumpCosmetic(cosmetic, dump));
@@ -188,7 +188,7 @@ public class EssentialCosmeticsManager {
             Files.createDirectories(dump.getParent());
             Files.write(dump, json);
         } catch (IOException e) {
-            log.error("Failed to dump cosmetic %s", cosmetic.getId(), e);
+            log.error("could not dump cosmetic %s", cosmetic.getId(), e);
         }
     }
 
