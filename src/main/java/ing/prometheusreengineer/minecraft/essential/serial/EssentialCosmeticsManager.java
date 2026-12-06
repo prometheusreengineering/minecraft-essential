@@ -84,7 +84,7 @@ public class EssentialCosmeticsManager {
         log.info("folder: migrated %s to %s", localFolder.toAbsolutePath(), essential);
     }
 
-    // called by MixinEssential
+    // called by MixinConnectionManager
     public static void setupFolderStructure() {
         try {
             setupFolders(PROMETHEUS_FOLDER, PROMETHEUS_ESSENTIAL_FOLDER, OS.isOnWindows());

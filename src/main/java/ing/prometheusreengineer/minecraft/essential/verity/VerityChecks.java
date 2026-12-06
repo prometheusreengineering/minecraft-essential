@@ -50,12 +50,12 @@ public final class VerityChecks {
 
     private VerityChecks() {}
 
-    /** Called when {@code Essential#init} returns, on the thread that ran it. */
-    public static synchronized void afterEssentialInit() {
+    /** Called once as Essential starts up, before it connects, on the thread that runs {@code Essential#init}. */
+    public static synchronized void atStartup() {
         if (ran || !Verity.isActive()) return;
         ran = true;
 
-        Verity.pass("Essential#init patched");
+        Verity.pass("Essential's startup patched");
         Verity.test("prometheus folder ready", new Runnable() {
             @Override
             public void run() {

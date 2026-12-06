@@ -4,8 +4,8 @@
     "compatibilityLevel": "JAVA_8",
     "plugin": "ing.prometheusreengineer.minecraft.essential.MixinAudit",
     "mixins": [
-        "gg.essential.MixinEssential",
         "gg.essential.cosmetics.MixinExtensionsKt",
+        "gg.essential.network.connectionmanager.MixinConnectionManager",
         "gg.essential.network.connectionmanager.cosmetics.MixinCosmeticsManager",
         "gg.essential.network.connectionmanager.cosmetics.MixinOutfitManager",
         "gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler",
