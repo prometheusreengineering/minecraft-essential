@@ -5,6 +5,8 @@ import gg.essential.lib.gson.JsonParseException;
 import gg.essential.lib.gson.reflect.TypeToken;
 import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
 import ing.prometheusreengineer.minecraft.log.Log;
+import ing.prometheusreengineer.minecraft.util.http.Http;
+import ing.prometheusreengineer.minecraft.util.io.AtomicFiles;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,15 +14,13 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.Reader;
 import java.lang.reflect.Type;
 import java.net.URI;
-import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TreeSet;
@@ -38,7 +38,6 @@ public class EssentialCosmeticsFileData {
     // Kept up to date, several times a day, with every id seen in Essential's store (minecraft-essential-data's record workflow).
     static final @NotNull URI DOWNLOAD_URL = URI.create(
             "https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/refs/heads/main/cosmetics.json");
-    private static final int DOWNLOAD_TIMEOUT_MS = 10_000;
 
     private final @NotNull Path file;
     private final @NotNull Callable<@Nullable InputStream> bundled;
@@ -182,14 +181,7 @@ public class EssentialCosmeticsFileData {
                 isLegacyCosmeticsDirty = false;
             }
             try {
-                Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-                try {
-                    Files.createDirectories(tmp.toAbsolutePath().getParent());
-                    GsonUtil.writePretty(tmp, sorted, SET_TYPE);
-                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-                } finally {
-                    Files.deleteIfExists(tmp);
-                }
+                AtomicFiles.writeString(file, GsonUtil.toPrettyString(sorted, SET_TYPE));
             } catch (IOException e) {
                 synchronized (legacyCosmetics) {
                     isLegacyCosmeticsDirty = true; // write failed; keep the change pending for a later retry
@@ -211,13 +203,7 @@ public class EssentialCosmeticsFileData {
     /** Downloads, merges and saves the list; never throws. @return how many were new, or -1 if it failed */
     int download() {
         try {
-            URLConnection connection = downloadUrl.toURL().openConnection();
-            connection.setConnectTimeout(DOWNLOAD_TIMEOUT_MS);
-            connection.setReadTimeout(DOWNLOAD_TIMEOUT_MS);
-            String[] cosmetics;
-            try (Reader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
-                cosmetics = GSON.fromJson(reader, String[].class);
-            }
+            String[] cosmetics = GSON.fromJson(Http.getString(downloadUrl.toString(), Collections.emptyMap()), String[].class);
             if (cosmetics == null) throw new IOException("Downloaded cosmetics list is empty");
             int invalid = 0;
             for (String id : cosmetics) if (!isValid(id)) invalid++;

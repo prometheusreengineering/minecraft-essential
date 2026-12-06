@@ -3,6 +3,7 @@ package ing.prometheusreengineer.minecraft.essential.serial;
 import gg.essential.cosmetics.model.Cosmetic;
 import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
 import ing.prometheusreengineer.minecraft.log.Log;
+import ing.prometheusreengineer.minecraft.util.io.AtomicFiles;
 import ing.prometheusreengineer.minecraft.util.io.PathUtil;
 import ing.prometheusreengineer.minecraft.util.os.OS;
 import org.jetbrains.annotations.NotNull;
@@ -192,8 +193,7 @@ public class EssentialCosmeticsManager {
             byte[] json = GsonUtil.toPrettyString(cosmetic, cosmetic.getClass()).getBytes(StandardCharsets.UTF_8);
             // every (re)connect sends every cosmetic again, skip rewriting the ones that didn't change
             if (Files.exists(dump) && Arrays.equals(Files.readAllBytes(dump), json)) return;
-            Files.createDirectories(dump.getParent());
-            Files.write(dump, json);
+            AtomicFiles.write(dump, json);
             dumped.incrementAndGet();
             log.debug("cosmetic %s: dumped to %s", cosmetic.getId(), dump);
         } catch (IOException e) {
