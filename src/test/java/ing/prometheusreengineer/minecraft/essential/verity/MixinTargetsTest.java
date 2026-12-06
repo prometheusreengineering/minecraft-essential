@@ -55,8 +55,8 @@ class MixinTargetsTest {
         List<String> mixins = new ArrayList<>(VerityChecks.mixinClasses(LOADER));
         Collections.sort(mixins);
         assertEquals(Arrays.asList(
-                "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.MixinEssential",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.cosmetics.MixinExtensionsKt",
+                "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.MixinConnectionManager",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.cosmetics.MixinCosmeticsManager",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.cosmetics.MixinOutfitManager",
                 "ing.prometheusreengineer.minecraft.essential.mixin.gg.essential.network.connectionmanager.handler.cosmetics.MixinServerCosmeticsPopulatePacketHandler",
@@ -207,6 +207,18 @@ class MixinTargetsTest {
 
     private static String simple(String className) {
         return className.substring(className.lastIndexOf('.') + 1);
+    }
+
+    @Test
+    void essentialStartsUpThroughHookUpToGame() throws IOException {
+        // MixinConnectionManager's hookUpToGame is where the patch starts: Essential#init must still call it.
+        ClassNode connectionManager = read("gg.essential.network.connectionmanager.ConnectionManager");
+        List<MethodNode> hooks = resolve(connectionManager, "hookUpToGame");
+        assertEquals(1, hooks.size(), "ConnectionManager#hookUpToGame");
+        String call = "Lgg/essential/network/connectionmanager/ConnectionManager;hookUpToGame" + hooks.get(0).desc;
+        boolean called = false;
+        for (MethodNode init : resolve(read("gg.essential.Essential"), "init")) called |= calls(init, call);
+        assertTrue(called, "Essential#init no longer calls ConnectionManager#hookUpToGame");
     }
 
     @Test
