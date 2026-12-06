@@ -126,15 +126,15 @@ class EssentialCosmeticsFileDataTest {
         Path file = dir.resolve("cosmetics.json");
         EssentialCosmeticsFileData data = new EssentialCosmeticsFileData(file, bundled("[\"A\"]"), UNUSED);
         data.add("B");
-        // A directory where the temp file goes makes the write fail.
-        Path tmp = dir.resolve("cosmetics.json.tmp");
-        Files.createDirectories(tmp.resolve("blocker"));
+        // A non-empty directory in the file's place can't be replaced, so the write fails.
+        Files.delete(file);
+        Files.createDirectories(file.resolve("blocker"));
 
         data.save();
-        assertArrayEquals(new String[] {"A"}, read(file), "the failed save changed nothing");
+        assertTrue(Files.isDirectory(file.resolve("blocker")), "the failed save changed nothing");
 
-        Files.delete(tmp.resolve("blocker"));
-        Files.delete(tmp);
+        Files.delete(file.resolve("blocker"));
+        Files.delete(file);
         data.save();
         assertArrayEquals(new String[] {"A", "B"}, read(file), "the change was still pending");
     }

@@ -11,6 +11,7 @@ import gg.essential.mod.cosmetics.settings.CosmeticSetting;
 import gg.essential.network.cosmetics.ConversionsKt;
 import ing.prometheusreengineer.minecraft.essential.util.GsonUtil;
 import ing.prometheusreengineer.minecraft.log.Log;
+import ing.prometheusreengineer.minecraft.util.io.AtomicFiles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -389,14 +390,7 @@ public class EssentialOutfitOverrides {
 
     private void write(@NotNull String json) {
         try {
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            try {
-                Files.createDirectories(tmp.toAbsolutePath().getParent());
-                Files.write(tmp, json.getBytes(StandardCharsets.UTF_8));
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(tmp);
-            }
+            AtomicFiles.writeString(file, json);
         } catch (IOException e) {
             log.warn("outfits.json: could not save: %s", e.toString());
         }
