@@ -41,11 +41,10 @@ env:
   # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (several times a day).
   SNAPSHOT: https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot
   # The Prometheus loader the games start with: the patch has no entry points of its own. Built from this ref of
-  # prometheus-minecraft until its release carries stage 0 and the core.
-  LOADER_REF: feat/patch-init
-  # The minecraft-lib the core ships (patches use the core's copy in game). Built from this ref of minecraft-lib until
-  # the version the loader asks for is released.
-  LIB_REF: fix/windows-minecraft-folder
+  # prometheus-minecraft, so a loader fix can be tested here before it's released.
+  LOADER_REF: main
+  # The minecraft-lib the core ships (patches use the core's copy in game): the version the loader's pom asks for.
+  LIB_REF: v1.1.1
 
 jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
