@@ -12,7 +12,9 @@
     "memoryMb": 2048,
     "args": [
       "-Dprometheus.verity.cm=ws://127.0.0.1:47801/v1",
-      "-Dminecraft.api.session.host=http://127.0.0.1:47802"
+      "-Dminecraft.api.session.host=http://127.0.0.1:47802",
+      "-XX:TieredStopAtLevel=1",
+      "-XX:+UseSerialGC"
     ]
   },
   "display": { "mode": "headless" },
