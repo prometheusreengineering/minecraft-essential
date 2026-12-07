@@ -17,7 +17,7 @@
       "-XX:+UseSerialGC"
     ]
   },
-  "display": { "mode": "headless" },
-  "run": { "onlyTargetsWithAllMods": true },
+  "display": { "mode": "headless", "maxFps": 10 },
+  "run": { "onlyTargetsWithAllMods": true, "assets": "none" },
   "test": { "startupTimeoutSec": 900, "timeoutSec": 1200 }
 }
