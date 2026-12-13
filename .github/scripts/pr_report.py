@@ -143,7 +143,8 @@ def games_check(args):
 
 def version_key(game):
     """1.8.9 before 1.21.11, numbers compared as numbers."""
-    return [int(part) if part.isdigit() else part for part in re.split(r"[.\s-]", game)]
+    # (0, n, "") for numbers, (1, 0, word) for words: never an int compared with a str
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"[.\s-]", game)]
 
 
 def issue(args):
