@@ -291,6 +291,7 @@ public final class GameChecks {
             List<String> problems = Problems.all();
             if (problems.isEmpty()) Verity.pass("no problems reported by Prometheus' hooks");
             else Verity.fail("no problems reported by Prometheus' hooks", String.join("; ", problems));
+            Coverage.dump(); // Verity stops the game once it's told
             Verity.finish();
         }, "prometheus-verity");
         t.setDaemon(true);
