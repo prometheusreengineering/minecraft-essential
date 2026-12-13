@@ -8,6 +8,10 @@ name: Verity
 # by minecraft-essential-data (plain Essential, signed in there, on main only), cosmetics side only and with the
 # account's own data replaced. So this workflow needs no account, no token and no environment, and pull requests,
 # forks included, need no approval beyond GitHub's own for first-time contributors.
+#
+# Unit tests run in the build (Linux) and in their own job on Windows; every game runs with the JaCoCo agent. The
+# coverage job merges them all into one report. Results reach the pull request through pr-report.yml, which posts the
+# Tests, Games and Coverage check runs from this run's artifacts: this workflow itself only reads.
 
 on:
   push:
@@ -46,6 +50,8 @@ env:
   LOADER_REF: main
   # The minecraft-lib the core ships (patches use the core's copy in game): the version the loader's pom asks for.
   LIB_REF: v1.1.1
+  # The JaCoCo the pom's unit tests use, for the games' agent and the coverage report.
+  JACOCO: "0.8.14"
 
 jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
@@ -98,6 +104,26 @@ jobs:
       - name: Build and unit test
         run: mvn -B package
       - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-linux
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/jacoco.exec
+          if-no-files-found: warn
+      # The games' agent, and the CLI that makes the coverage report.
+      - name: Fetch JaCoCo
+        run: |
+          mkdir jacoco
+          curl -fsSL --retry 3 -o jacoco/jacocoagent.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/$JACOCO/org.jacoco.agent-$JACOCO-runtime.jar"
+          curl -fsSL --retry 3 -o jacoco/jacococli.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jacoco
+          path: jacoco/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
         with:
           name: prometheus-jar
           path: target/prometheus-*-essential.jar
@@ -133,14 +159,13 @@ jobs:
           name: essential-mock
           path: lib/essential.mock.jar
           if-no-files-found: error
-      # The classes too: the merged coverage report reads both runs against one set of class files.
+      # What the coverage job reports the unit tests against. The games ran the shipped jar's classes instead.
       - uses: actions/upload-artifact@v7
         with:
-          name: coverage-linux
-          path: |
-            target/jacoco.exec
-            target/classes/**/*.class
+          name: classes
+          path: target/classes/
           if-no-files-found: error
+          retention-days: 7
 
   # The unit tests again on Windows: its file system behaves differently (no symlinks, moves over open files), and
   # the Windows branches only run there.
@@ -166,52 +191,95 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: coverage-windows
-          path: target/jacoco.exec
-          if-no-files-found: ignore
+          name: unit-windows
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/jacoco.exec
+          if-no-files-found: warn
 
-  # Merges the Linux and Windows runs into one report: the job summary has the numbers, the artifact the HTML.
+  # One report from every run: unit tests on Linux and Windows and all the games, merged by source line
+  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests target/classes, the games the
+  # shipped jar's, whose classes that use verity-api differ in bytecode once it's relocated. The job summary and the
+  # coverage-summary artifact hold the totals, the per-file table and the pull request's changed lines left uncovered;
+  # coverage-report is the HTML. Report only: it never fails.
   coverage:
     name: Coverage
-    needs: [build, windows-tests]
+    needs: [build, windows-tests, verity]
+    if: ${{ always() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
       - uses: actions/download-artifact@v8
         with:
-          name: coverage-linux
-          path: linux
-      - uses: actions/download-artifact@v8
-        with:
-          name: coverage-windows
-          path: windows
-      - name: Merge and report
+          path: artifacts
+          pattern: "{classes,jacoco,prometheus-jar,unit-*,games-*}"
+      - name: Report
         env:
-          JACOCO: "0.8.14"
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          curl -fsSL --retry 3 -o jacococli.jar             "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
-          java -jar jacococli.jar merge linux/jacoco.exec windows/jacoco.exec --destfile merged.exec
-          for run in linux windows merged; do
-            exec="$run/jacoco.exec"; [ "$run" = merged ] && exec=merged.exec
-            args=()
-            [ "$run" = merged ] && args=(--html coverage-html --name "Linux and Windows")
-            # Class files compiled on Windows could differ; JaCoCo then warns and skips that run's data for them.
-            java -jar jacococli.jar report "$exec" --classfiles linux/classes --sourcefiles src/main/java               --csv "$run.csv" "${args[@]}" 2>&1 | tee "$run.log"
-            if grep -q "does not match" "$run.log"; then
-              echo "::warning::Some of the $run run's coverage didn't match the Linux class files and was left out."
+          cli=artifacts/jacoco/jacococli.jar
+          mkdir -p reports coverage-summary coverage-report game-classes
+          unzip -q artifacts/prometheus-jar/prometheus-*-essential.jar 'ing/prometheusreengineer/minecraft/essential/*' \
+            -x 'ing/prometheusreengineer/minecraft/essential/shadow/*' -d game-classes
+          runs=()
+          # name, file name, classes, exec files...
+          report() {
+            local name="$1" file="$2" classes="$3"; shift 3
+            [ $# -gt 0 ] || { echo "::warning::No coverage data for $name"; return; }
+            java -jar "$cli" merge "$@" --destfile "reports/$file.exec" > /dev/null
+            java -jar "$cli" report "reports/$file.exec" --classfiles "$classes" --sourcefiles src/main/java \
+              --xml "reports/$file.xml" --html "coverage-report/$file" --name "$name" 2>&1 | tee "reports/$file.log"
+            if grep -q "does not match" "reports/$file.log"; then
+              echo "::warning::Some of the $name coverage didn't match its class files and was left out."
             fi
-          done
-          python3 .github/scripts/coverage_summary.py linux.csv windows.csv merged.csv >> "$GITHUB_STEP_SUMMARY"
+            runs+=(--run "$name=reports/$file.xml")
+          }
+          shopt -s nullglob
+          linux=(artifacts/unit-linux/jacoco.exec); windows=(artifacts/unit-windows/jacoco.exec)
+          games=(artifacts/games-*/game.exec)
+          report "Unit (Linux)" unit-linux artifacts/classes "${linux[@]}"
+          report "Unit (Windows)" unit-windows artifacts/classes "${windows[@]}"
+          report "Games (${#games[@]})" games game-classes "${games[@]}"
+          diff=()
+          if [ -n "$BASE" ]; then
+            git diff --unified=0 "$BASE...$HEAD" -- src/main/java > reports/changes.diff
+            diff=(--diff reports/changes.diff)
+          fi
+          python3 -I .github/scripts/coverage_report.py "${runs[@]}" --sources src/main/java "${diff[@]}" \
+            --json coverage-summary/coverage.json --markdown coverage-summary/coverage.md \
+            --annotations coverage-summary/annotations.json --badge coverage-summary/badge.json
+          cat coverage-summary/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-summary
+          path: coverage-summary/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: coverage-html
+          path: coverage-report/
+          if-no-files-found: error
+
+  # What pr-report.yml needs to publish the Tests check for this run: the event that started it.
+  event:
+    name: Event file
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Event File
+          path: ${{ github.event_path }}
+          retention-days: 7
 
   # Verity's plan mode decides the runners: how many, the Linux/Windows split, which targets each gets, and the
   # cache groups. It learns run times from this workflow's last finished run.
@@ -307,6 +375,11 @@ jobs:
         with:
           name: prometheus-loader
           path: loader
+      # With it, verity_profile.sh starts every game with the JaCoCo agent.
+      - uses: actions/download-artifact@v8
+        with:
+          name: jacoco
+          path: jacoco
       - name: Use Essential ${{ needs.build.outputs.essential }}
         shell: bash
         env:
@@ -358,6 +431,7 @@ jobs:
           try { [System.Net.Sockets.TcpClient]::new('127.0.0.1', 47801).Dispose() }
           catch { Get-Content replay/cm-replay.log, replay/cm-replay.err -ErrorAction SilentlyContinue; Write-Error 'cm-replay stopped with its step'; exit 1 }
       - name: Run Verity
+        id: verity
         uses: prometheusreengineering/verity@v1
         with:
           profile: verity.json
@@ -371,3 +445,20 @@ jobs:
             { echo "### Requests cm-replay had no recorded answer for"; echo '```'; cat replay/unanswered.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             cat replay/unanswered.txt
           fi
+      # The checks as test cases, and the games' coverage. pr-report.yml reads the OS from the name's last part.
+      - name: Collect the results
+        if: always()
+        shell: bash
+        env:
+          REPORT: ${{ steps.verity.outputs.report-dir }}
+        run: |
+          mkdir -p games
+          REPORT="$(cygpath -u "$REPORT" 2>/dev/null || echo "$REPORT")"
+          [ -n "$REPORT" ] && cp "$REPORT/junit.xml" games/ 2>/dev/null || echo "::warning::Verity wrote no junit.xml"
+          cp coverage/game.exec games/ 2>/dev/null || echo "::warning::No game wrote coverage data"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: games-${{ strategy.job-index }}-${{ runner.os }}
+          path: games/
+          if-no-files-found: warn
