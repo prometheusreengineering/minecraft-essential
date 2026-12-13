@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Puts a finished test run where GitHub shows it: check runs on the commit, an issue for a failing daily run, a badge.
+
+  pr_report.py checks --sha <sha> --details <url> [--coverage <dir>] [--baseline <coverage.json>] [--games <dir>]
+  pr_report.py issue --workflow <name> --conclusion <conclusion> --details <url>
+  pr_report.py badge --file <badge.json> [--branch badges] [--path coverage.json]
+
+checks creates two check runs on <sha>, the commit the run tested:
+  - "Coverage", from coverage_report.py's output in <dir> (coverage.json, coverage.md, annotations.json): the
+    combined total and its change from <baseline> (the default branch's last run) in the title, the table in the
+    summary, and one annotation per uncovered changed range, sent 50 at a time (the API's limit per request);
+  - "Games", from the JUnit XML files under <dir>/games-*: one row per game (test suite), one column per OS (the
+    artifact name's last part), failing if any game failed.
+It never comments on pull requests.
+
+issue keeps one open issue for a failing scheduled run: opened on the first failure, commented on by later ones,
+closed by the next success.
+
+badge writes <badge.json> (a shields.io endpoint) to <path> on <branch>, an orphan branch made on first use.
+
+Run by .github/workflows/pr-report.yml (on workflow_run), which only reads the test run's artifacts: no code from
+the pull request runs here. GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_API_URL come from Actions. The same script is
+in minecraft-lunar, minecraft-essential and minecraft-dawn: change it in all three. Only the standard library.
+"""
+import argparse
+import base64
+import glob
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+
+ANNOTATIONS_PER_REQUEST = 50
+# A check run's summary is capped at 65535 characters.
+SUMMARY_LIMIT = 60000
+
+
+def api(method, path, body=None, accept="application/vnd.github+json"):
+    url = os.environ.get("GITHUB_API_URL", "https://api.github.com") + path
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+        "Accept": accept,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+        "User-Agent": "prometheus-pr-report",
+    })
+    try:
+        with urllib.request.urlopen(request) as response:
+            text = response.read().decode("utf-8")
+            return json.loads(text) if text else None
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and method == "GET":
+            return None
+        raise SystemExit("%s %s: %d %s" % (method, path, e.code, e.read().decode("utf-8", "replace")[:500]))
+
+
+def repo():
+    return "/repos/" + os.environ["GITHUB_REPOSITORY"]
+
+
+def read(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as source:
+            return source.read()
+    except OSError:
+        return default
+
+
+def clip(text):
+    return text if len(text) <= SUMMARY_LIMIT else text[:SUMMARY_LIMIT] + "\n\n_(cut: see the run's job summary)_"
+
+
+def create_check(sha, name, conclusion, title, summary, details, annotations=()):
+    annotations = list(annotations)
+    output = {"title": title, "summary": clip(summary), "annotations": annotations[:ANNOTATIONS_PER_REQUEST]}
+    check = api("POST", repo() + "/check-runs", {
+        "name": name, "head_sha": sha, "status": "completed", "conclusion": conclusion,
+        "details_url": details, "output": output,
+    })
+    for start in range(ANNOTATIONS_PER_REQUEST, len(annotations), ANNOTATIONS_PER_REQUEST):
+        output = {"title": title, "summary": clip(summary),
+                  "annotations": annotations[start:start + ANNOTATIONS_PER_REQUEST]}
+        api("PATCH", repo() + "/check-runs/%d" % check["id"], {"output": output})
+    print("%s: %s (%s), %d annotation(s)" % (name, title, conclusion, len(annotations)))
+
+
+def coverage_check(args):
+    current = json.loads(read(os.path.join(args.coverage, "coverage.json"), "null") or "null")
+    if not current:
+        print("No coverage.json: no Coverage check")
+        return
+    total = current["runs"]["combined"]
+    title = "%.1f%% of %d lines" % (total["percent"], total["lines"])
+    baseline = json.loads(read(args.baseline, "null") or "null") if args.baseline else None
+    summary = read(os.path.join(args.coverage, "coverage.md"), "")
+    if baseline:
+        before = baseline["runs"]["combined"]["percent"]
+        title += " (%+.1f)" % (total["percent"] - before)
+        summary = "Default branch's last run: %.1f%%.\n\n" % before + summary
+    annotations = json.loads(read(os.path.join(args.coverage, "annotations.json"), "[]") or "[]")
+    summary += "\nThe HTML report is the run's `coverage-report` artifact: %s\n" % args.details
+    # Report only: coverage never fails the pull request.
+    create_check(args.sha, "Coverage", "success", "Coverage " + title, summary, args.details, annotations)
+
+
+def games_check(args):
+    rows = {}
+    systems = []
+    for folder in sorted(glob.glob(os.path.join(args.games, "games-*"))):
+        system = os.path.basename(folder).rsplit("-", 1)[-1]
+        if system not in systems:
+            systems.append(system)
+        for path in glob.glob(os.path.join(folder, "**", "*.xml"), recursive=True):
+            try:
+                root = ET.parse(path).getroot()
+            except ET.ParseError as e:
+                print("::warning::%s: %s" % (path, e))
+                continue
+            suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+            for suite in suites:
+                failed = any(case.find("failure") is not None or case.find("error") is not None
+                             for case in suite.findall("testcase"))
+                skipped = not failed and any(case.find("skipped") is not None for case in suite.findall("testcase"))
+                state = "❌ failed" if failed else "⏭️ skipped" if skipped else "✅ passed"
+                game = re.sub(r"\s*\((Linux|Windows|macOS)\)$", "", suite.get("name", "?"))
+                rows.setdefault(game, {})[system] = state
+    if not rows:
+        print("No game results: no Games check")
+        return
+    failed = sum(1 for states in rows.values() for state in states.values() if state.startswith("❌"))
+    total = sum(len(states) for states in rows.values())
+    lines = ["| Game | " + " | ".join(systems) + " |", "|---|" + "---|" * len(systems)]
+    for game in sorted(rows, key=version_key):
+        lines.append("| %s | %s |" % (game, " | ".join(rows[game].get(system, "–") for system in systems)))
+    title = "%d of %d game runs passed" % (total - failed, total)
+    summary = "Each game's checks are test cases in the Tests check.\n\n" + "\n".join(lines) + "\n"
+    create_check(args.sha, "Games", "failure" if failed else "success", title, summary, args.details)
+
+
+def version_key(game):
+    """1.8.9 before 1.21.11, numbers compared as numbers."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"[.\s-]", game)]
+
+
+def issue(args):
+    title = "Daily %s run failing" % args.workflow
+    found = None
+    for page in range(1, 6):
+        issues = api("GET", repo() + "/issues?state=open&per_page=100&page=%d" % page) or []
+        found = next((i for i in issues if i.get("title") == title and "pull_request" not in i), None)
+        if found or len(issues) < 100:
+            break
+    if args.conclusion == "success":
+        if found:
+            api("POST", repo() + "/issues/%d/comments" % found["number"],
+                {"body": "Passing again: %s" % args.details})
+            api("PATCH", repo() + "/issues/%d" % found["number"], {"state": "closed", "state_reason": "completed"})
+            print("Closed #%d" % found["number"])
+        return
+    body = ("The scheduled %s run ended with **%s**: %s\n\nA new upstream build (the client the patch targets) can "
+            "break the patch with no change in this repository. This issue closes itself when a scheduled run "
+            "passes again." % (args.workflow, args.conclusion, args.details))
+    if found:
+        api("POST", repo() + "/issues/%d/comments" % found["number"],
+            {"body": "Still failing (%s): %s" % (args.conclusion, args.details)})
+        print("Commented on #%d" % found["number"])
+    else:
+        created = api("POST", repo() + "/issues", {"title": title, "body": body})
+        print("Opened #%d" % created["number"])
+
+
+def badge(args):
+    content = read(args.file)
+    if content is None:
+        raise SystemExit("no " + args.file)
+    encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
+    ref = api("GET", repo() + "/git/ref/heads/" + args.branch)
+    if ref is None:
+        # An orphan branch holding only the badge: nothing else is ever on it.
+        blob = api("POST", repo() + "/git/blobs", {"content": encoded, "encoding": "base64"})
+        tree = api("POST", repo() + "/git/trees",
+                   {"tree": [{"path": args.path, "mode": "100644", "type": "blob", "sha": blob["sha"]}]})
+        commit = api("POST", repo() + "/git/commits",
+                     {"message": "ci: coverage badge", "tree": tree["sha"], "parents": []})
+        api("POST", repo() + "/git/refs", {"ref": "refs/heads/" + args.branch, "sha": commit["sha"]})
+        print("Created %s with %s" % (args.branch, args.path))
+        return
+    existing = api("GET", repo() + "/contents/%s?ref=%s" % (args.path, args.branch))
+    if existing and base64.b64decode(existing.get("content", "")).decode("utf-8") == content:
+        print("Badge unchanged")
+        return
+    body = {"message": "ci: coverage badge", "content": encoded, "branch": args.branch}
+    if existing:
+        body["sha"] = existing["sha"]
+    api("PUT", repo() + "/contents/" + args.path, body)
+    print("Updated %s on %s" % (args.path, args.branch))
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    checks = commands.add_parser("checks")
+    checks.add_argument("--sha", required=True)
+    checks.add_argument("--details", required=True)
+    checks.add_argument("--coverage")
+    checks.add_argument("--baseline")
+    checks.add_argument("--games")
+    failing = commands.add_parser("issue")
+    failing.add_argument("--workflow", required=True)
+    failing.add_argument("--conclusion", required=True)
+    failing.add_argument("--details", required=True)
+    shield = commands.add_parser("badge")
+    shield.add_argument("--file", required=True)
+    shield.add_argument("--branch", default="badges")
+    shield.add_argument("--path", default="coverage.json")
+    args = parser.parse_args(argv)
+    if args.command == "checks":
+        if args.coverage:
+            coverage_check(args)
+        if args.games:
+            games_check(args)
+    elif args.command == "issue":
+        issue(args)
+    else:
+        badge(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
