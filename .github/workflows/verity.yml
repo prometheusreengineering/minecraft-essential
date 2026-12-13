@@ -12,15 +12,16 @@ name: Verity
 on:
   push:
     branches: [main]
+    # The same list in minecraft-lunar, minecraft-essential and minecraft-dawn.
     paths-ignore: &unaffected
-      # Nothing the build or the Verity run reads. src/main/resources goes into the jar, so it isn't here.
+      # Nothing the build or the game run reads: docs, and local development setup (IntelliJ, Nix, direnv).
       - "**.md"
       - LICENSE
-      # Local development setup: Nix, direnv and IntelliJ run configurations.
+      - .idea/**
+      - .run/**
       - flake.nix
       - flake.lock
       - .envrc
-      - .run/**
   pull_request:
     paths-ignore: *unaffected
   # An Essential release can break the patch with no change here, so test the latest one daily too.
@@ -49,7 +50,8 @@ env:
 jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
   # job after it with it. It runs whenever the code differs (main moved on since), and always on pull requests,
-  # schedules and manual runs. A new Essential release in between is left to the daily run.
+  # schedules and manual runs. A new Essential release in between is left to the daily run. The same job is in
+  # minecraft-lunar and minecraft-dawn.
   duplicates:
     name: Skip a tested merge
     runs-on: ubuntu-latest
@@ -63,7 +65,7 @@ jobs:
         with:
           skip_after_successful_duplicate: "true"
           concurrent_skipping: never
-          do_not_skip: '["pull_request", "workflow_dispatch", "schedule"]'
+          do_not_skip: '["pull_request", "workflow_dispatch", "schedule", "release"]'
 
   build:
     name: Build
