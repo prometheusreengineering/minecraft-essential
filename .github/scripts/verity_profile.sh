@@ -8,7 +8,9 @@
 # prometheus folder's cache, offline, so a run never asks GitHub for anything.
 #
 # With jacoco/jacocoagent.jar present (the verity job downloads it), every game also runs with the JaCoCo agent,
-# measuring the patch's classes into coverage/game.exec; verity/Coverage writes it before Verity stops the game.
+# measuring the patch's classes into coverage/game.exec; verity/Coverage writes it before Verity stops the game. The
+# game's class loaders change the patch's bytecode, so the agent keeps the classes as each game ran them in
+# coverage/classes: the data only matches those (.github/scripts/game_coverage.py).
 set -euo pipefail
 
 essential="$1"
@@ -24,7 +26,7 @@ agent=""
 if [ -f jacoco/jacocoagent.jar ]; then
   mkdir -p coverage
   # inclnolocationclasses: the game's class loaders define the patch's classes without a code source
-  agent="-javaagent:$root/jacoco/jacocoagent.jar=destfile=$root/coverage/game.exec,append=true,inclnolocationclasses=true,includes=ing.prometheusreengineer.minecraft.essential.*"
+  agent="-javaagent:$root/jacoco/jacocoagent.jar=destfile=$root/coverage/game.exec,append=true,classdumpdir=$root/coverage/classes,inclnolocationclasses=true,includes=ing.prometheusreengineer.minecraft.essential.*"
 fi
 
 jq --arg v "$essential" \

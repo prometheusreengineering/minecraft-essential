@@ -198,10 +198,11 @@ jobs:
           if-no-files-found: warn
 
   # One report from every run: unit tests on Linux and Windows and all the games, merged by source line
-  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests target/classes, the games the
-  # shipped jar's, whose classes that use verity-api differ in bytecode once it's relocated. The job summary and the
-  # coverage-summary artifact hold the totals, the per-file table and the pull request's changed lines left uncovered;
-  # coverage-report is the HTML. Report only: it never fails.
+  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests target/classes, each game the
+  # classes the agent dumped as it ran them (game_coverage.py): the game's class loaders change their bytecode, and so
+  # does relocating verity-api into the shipped jar. The job summary and the coverage-summary artifact hold the totals,
+  # the per-file table and the pull request's changed lines left uncovered; coverage-report is the unit tests' HTML.
+  # Report only: it never fails.
   coverage:
     name: Coverage
     needs: [build, windows-tests, verity]
@@ -219,16 +220,14 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-          pattern: "{classes,jacoco,prometheus-jar,unit-*,games-*}"
+          pattern: "{classes,jacoco,unit-*,games-*}"
       - name: Report
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           cli=artifacts/jacoco/jacococli.jar
-          mkdir -p reports coverage-summary coverage-report game-classes
-          unzip -q artifacts/prometheus-jar/prometheus-*-essential.jar 'ing/prometheusreengineer/minecraft/essential/*' \
-            -x 'ing/prometheusreengineer/minecraft/essential/shadow/*' -d game-classes
+          mkdir -p reports coverage-summary coverage-report
           runs=()
           # name, file name, classes, exec files...
           report() {
@@ -244,10 +243,15 @@ jobs:
           }
           shopt -s nullglob
           linux=(artifacts/unit-linux/jacoco.exec); windows=(artifacts/unit-windows/jacoco.exec)
-          games=(artifacts/games-*/game.exec)
+          games=(artifacts/games-*/)
           report "Unit (Linux)" unit-linux artifacts/classes "${linux[@]}"
           report "Unit (Windows)" unit-windows artifacts/classes "${windows[@]}"
-          report "Games (${#games[@]})" games game-classes "${games[@]}"
+          if [ ${#games[@]} -gt 0 ]; then
+            while IFS= read -r xml; do
+              xml="${xml%$'\r'}"
+              runs+=(--run "Games (${#games[@]} shards)=$xml")
+            done < <(python3 -I .github/scripts/game_coverage.py "$cli" src/main/java reports/games "${games[@]}")
+          fi
           diff=()
           if [ -n "$BASE" ]; then
             git diff --unified=0 "$BASE...$HEAD" -- src/main/java > reports/changes.diff
@@ -456,6 +460,7 @@ jobs:
           REPORT="$(cygpath -u "$REPORT" 2>/dev/null || echo "$REPORT")"
           [ -n "$REPORT" ] && cp "$REPORT/junit.xml" games/ 2>/dev/null || echo "::warning::Verity wrote no junit.xml"
           cp coverage/game.exec games/ 2>/dev/null || echo "::warning::No game wrote coverage data"
+          cp -r coverage/classes games/ 2>/dev/null || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
