@@ -5,7 +5,7 @@
                      [--json <file>] [--markdown <file>] [--annotations <file>] [--badge <file>]
 
 Each --run is one JaCoCo XML report (unit tests on Linux, on Windows, the games...), each made against the classes
-that run actually executed. They're merged by source line, not by class: the jars minecraft-essential and
+that run actually executed; a name given again adds its report to that run (game_coverage.py writes one per game). They're merged by source line, not by class: the jars minecraft-essential and
 minecraft-dawn ship relocate the libraries they shade, which changes the bytecode of our classes that use them, so the
 games' data can't be merged with the unit tests' as JaCoCo .exec files. A line counts as covered if any run covered
 it, and as a line at all if any run's report has it.
@@ -57,9 +57,13 @@ def merge(reports):
     return merged
 
 
-def totals(files):
-    lines = sum(len(lines) for lines in files.values())
-    covered = sum(sum(1 for c in lines.values() if c) for lines in files.values())
+def within(files, universe):
+    """(covered, lines) of a run over every line any run has: a file a run never loaded counts as uncovered there."""
+    lines = covered = 0
+    for path, numbers in universe.items():
+        run = files.get(path, {})
+        lines += len(numbers)
+        covered += sum(1 for number in numbers if run.get(number))
     return covered, lines
 
 
@@ -116,7 +120,9 @@ def main(argv):
     for run in args.run:
         name, _, path = run.partition("=")
         try:
-            reports[name] = read_report(path, args.sources)
+            files = read_report(path, args.sources)
+            # The same name again (one report per game, say): one run, a line covered if any report covered it.
+            reports[name] = merge({0: reports[name], 1: files}) if name in reports else files
         except (OSError, ET.ParseError) as e:
             # A run that produced no report (a failed job) is left out, and says so.
             print("::warning::%s coverage left out: %s" % (name, e))
@@ -126,10 +132,10 @@ def main(argv):
 
     result = {"runs": OrderedDict(), "files": OrderedDict()}
     for name in names:
-        covered, lines = totals(every[name])
+        covered, lines = within(every[name], combined)
         result["runs"][name] = {"covered": covered, "lines": lines, "percent": round(percent(covered, lines), 2)}
     for path in sorted(combined):
-        result["files"][path] = {name: list(totals({path: every[name].get(path, {})})) for name in names}
+        result["files"][path] = {name: list(within(every[name], {path: combined[path]})) for name in names}
 
     uncovered_changed = {}
     if args.diff:
