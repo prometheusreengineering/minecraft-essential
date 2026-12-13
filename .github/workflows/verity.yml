@@ -112,11 +112,18 @@ jobs:
             target/jacoco.exec
           if-no-files-found: warn
       # The games' agent, and the CLI that makes the coverage report.
+      # Cached by version: Maven Central sometimes answers 404 or 429 to CI.
+      - uses: actions/cache@v4
+        id: jacoco
+        with:
+          path: jacoco/
+          key: jacoco-${{ env.JACOCO }}
       - name: Fetch JaCoCo
+        if: steps.jacoco.outputs.cache-hit != 'true'
         run: |
-          mkdir jacoco
-          curl -fsSL --retry 3 -o jacoco/jacocoagent.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/$JACOCO/org.jacoco.agent-$JACOCO-runtime.jar"
-          curl -fsSL --retry 3 -o jacoco/jacococli.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
+          mkdir -p jacoco
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o jacoco/jacocoagent.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/$JACOCO/org.jacoco.agent-$JACOCO-runtime.jar"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o jacoco/jacococli.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
       - uses: actions/upload-artifact@v7
         with:
           name: jacoco
