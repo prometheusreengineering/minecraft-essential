@@ -26,7 +26,7 @@ agent=""
 if [ -f jacoco/jacocoagent.jar ]; then
   mkdir -p coverage
   # inclnolocationclasses: the game's class loaders define the patch's classes without a code source
-  agent="-javaagent:$root/jacoco/jacocoagent.jar=destfile=$root/coverage/game.exec,append=true,classdumpdir=$root/coverage/classes,inclnolocationclasses=true,includes=ing.prometheusreengineer.minecraft.essential.*"
+  agent="-javaagent:$root/jacoco/jacocoagent.jar=destfile=$root/coverage/game.exec,append=true,classdumpdir=$root/coverage/classes,inclnolocationclasses=true,includes=ing.prometheusreengineer.minecraft.essential.*,excludes=ing.prometheusreengineer.minecraft.essential.shadow.*"
 fi
 
 jq --arg v "$essential" \
