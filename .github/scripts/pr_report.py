@@ -3,6 +3,7 @@
 
   pr_report.py checks --sha <sha> --details <url> [--coverage <dir>] [--baseline <coverage.json>] [--games <dir>]
   pr_report.py issue --workflow <name> --conclusion <conclusion> --details <url>
+  pr_report.py status-badges --results <dir> --games-label <label> --out <dir>
   pr_report.py badge --file <badge.json> [--branch badges] [--path coverage.json]
 
 checks creates two check runs on <sha>, the commit the run tested:
@@ -15,6 +16,10 @@ It never comments on pull requests.
 
 issue keeps one open issue for a failing scheduled run: opened on the first failure, commented on by later ones,
 closed by the next success.
+
+status-badges writes two shields.io endpoints to <out>: unit-tests.json, from the JUnit XML files under
+<results>/unit-* (a test counts once, failed if it failed in any run), and games.json, labelled <label>, from the
+game runs under <results>/games-*, as the Games check counts them. A repository without games gets no games.json.
 
 badge writes <badge.json> (a shields.io endpoint) to <path> on <branch>, an orphan branch made on first use.
 
@@ -108,10 +113,11 @@ def coverage_check(args):
     create_check(args.sha, "Coverage", "success", "Coverage " + title, summary, args.details, annotations)
 
 
-def games_check(args):
+def game_rows(results):
+    """{game: {os: state}} from the JUnit XML files under results/games-*, and the OSes in order."""
     rows = {}
     systems = []
-    for folder in sorted(glob.glob(os.path.join(args.games, "games-*"))):
+    for folder in sorted(glob.glob(os.path.join(results, "games-*"))):
         system = os.path.basename(folder).rsplit("-", 1)[-1]
         if system not in systems:
             systems.append(system)
@@ -129,6 +135,11 @@ def games_check(args):
                 state = "❌ failed" if failed else "⏭️ skipped" if skipped else "✅ passed"
                 game = re.sub(r"\s*\((Linux|Windows|macOS)\)$", "", suite.get("name", "?"))
                 rows.setdefault(game, {})[system] = state
+    return rows, systems
+
+
+def games_check(args):
+    rows, systems = game_rows(args.games)
     if not rows:
         print("No game results: no Games check")
         return
@@ -146,6 +157,38 @@ def version_key(game):
     """1.8.9 before 1.21.11, numbers compared as numbers."""
     # (0, n, "") for numbers, (1, 0, word) for words: never an int compared with a str
     return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"[.\s-]", game)]
+
+
+def shield(label, passed, total):
+    color = "brightgreen" if passed == total else "red"
+    return {"schemaVersion": 1, "label": label, "message": "%d/%d passed" % (passed, total), "color": color}
+
+
+def status_badges(args):
+    tests = {}
+    for path in glob.glob(os.path.join(args.results, "unit-*", "**", "*.xml"), recursive=True):
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError as e:
+            print("::warning::%s: %s" % (path, e))
+            continue
+        for case in root.iter("testcase"):
+            key = (case.get("classname", ""), case.get("name", ""))
+            failed = case.find("failure") is not None or case.find("error") is not None
+            tests[key] = tests.get(key, False) or failed
+    os.makedirs(args.out, exist_ok=True)
+    if tests:
+        badge = shield("unit tests", sum(1 for failed in tests.values() if not failed), len(tests))
+        with open(os.path.join(args.out, "unit-tests.json"), "w", encoding="utf-8") as out:
+            json.dump(badge, out)
+        print("unit tests: " + badge["message"])
+    rows, _ = game_rows(args.results)
+    if rows:
+        states = [state for row in rows.values() for state in row.values()]
+        badge = shield(args.games_label.lower(), sum(1 for state in states if not state.startswith("❌")), len(states))
+        with open(os.path.join(args.out, "games.json"), "w", encoding="utf-8") as out:
+            json.dump(badge, out)
+        print("games: " + badge["message"])
 
 
 def issue(args):
@@ -187,7 +230,7 @@ def badge(args):
         tree = api("POST", repo() + "/git/trees",
                    {"tree": [{"path": args.path, "mode": "100644", "type": "blob", "sha": blob["sha"]}]})
         commit = api("POST", repo() + "/git/commits",
-                     {"message": "ci: coverage badge", "tree": tree["sha"], "parents": []})
+                     {"message": "ci: " + args.path, "tree": tree["sha"], "parents": []})
         api("POST", repo() + "/git/refs", {"ref": "refs/heads/" + args.branch, "sha": commit["sha"]})
         print("Created %s with %s" % (args.branch, args.path))
         return
@@ -195,7 +238,7 @@ def badge(args):
     if existing and base64.b64decode(existing.get("content", "")).decode("utf-8") == content:
         print("Badge unchanged")
         return
-    body = {"message": "ci: coverage badge", "content": encoded, "branch": args.branch}
+    body = {"message": "ci: " + args.path, "content": encoded, "branch": args.branch}
     if existing:
         body["sha"] = existing["sha"]
     api("PUT", repo() + "/contents/" + args.path, body)
@@ -215,10 +258,14 @@ def main(argv):
     failing.add_argument("--workflow", required=True)
     failing.add_argument("--conclusion", required=True)
     failing.add_argument("--details", required=True)
-    shield = commands.add_parser("badge")
-    shield.add_argument("--file", required=True)
-    shield.add_argument("--branch", default="badges")
-    shield.add_argument("--path", default="coverage.json")
+    statuses = commands.add_parser("status-badges")
+    statuses.add_argument("--results", required=True)
+    statuses.add_argument("--games-label", required=True)
+    statuses.add_argument("--out", required=True)
+    endpoint = commands.add_parser("badge")
+    endpoint.add_argument("--file", required=True)
+    endpoint.add_argument("--branch", default="badges")
+    endpoint.add_argument("--path", default="coverage.json")
     args = parser.parse_args(argv)
     if args.command == "checks":
         if args.coverage:
@@ -227,6 +274,8 @@ def main(argv):
             games_check(args)
     elif args.command == "issue":
         issue(args)
+    elif args.command == "status-badges":
+        status_badges(args)
     else:
         badge(args)
     return 0

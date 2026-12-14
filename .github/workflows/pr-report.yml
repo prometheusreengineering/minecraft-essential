@@ -6,7 +6,7 @@ name: Report
 #   - Coverage: unit, game and combined totals, the change from the default branch's last run, and the pull
 #     request's changed lines left uncovered, annotated in its Files tab. Report only: it never fails.
 # On scheduled runs it keeps an issue open while the run fails (.github/scripts/pr_report.py issue), and runs on the
-# default branch update the coverage badge on the badges branch.
+# default branch update the badges on the badges branch: unit tests, games (if any) and coverage.
 #
 # It runs from workflow_run so pull requests from forks get their checks too: "Verity" itself only reads. This
 # workflow never checks out or runs the pull request's code; it reads that run's artifacts and runs the default
@@ -95,9 +95,9 @@ jobs:
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: python3 -I .github/scripts/pr_report.py issue --workflow "$WORKFLOW" --conclusion "$CONCLUSION" --details "$RUN_URL"
 
-  # The only job that writes to the repository: the badge's JSON, on a branch that holds nothing else.
+  # The only job that writes to the repository: the badges' JSON, on a branch that holds nothing else.
   badge:
-    name: Coverage badge
+    name: Badges
     if: >-
       ${{ github.event.workflow_run.conclusion != 'cancelled'
       && github.event.workflow_run.head_branch == github.event.repository.default_branch
@@ -110,13 +110,20 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Update the badge
+      - name: Update the badges
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name coverage-summary --dir summary; then
-            echo "No coverage in this run (skipped as already tested): the badge stays"
+            echo "No coverage in this run (skipped as already tested): the badges stay"
             exit 0
           fi
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir results --pattern "unit-*" --pattern "games-*" || true
+          python3 -I .github/scripts/pr_report.py status-badges --results results --games-label "$WORKFLOW" --out badges
+          for name in unit-tests games; do
+            if [ -f "badges/$name.json" ]; then
+              python3 -I .github/scripts/pr_report.py badge --file "badges/$name.json" --path "$name.json"
+            fi
+          done
           python3 -I .github/scripts/pr_report.py badge --file summary/badge.json
