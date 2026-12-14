@@ -16,8 +16,8 @@ multi-module build gives it once per module (or comma separated): each file is p
 become annotations. --json is read back by pr_report.py (and is the next pull request's baseline), --markdown goes
 to the job summary and the Coverage check run, --badge is a shields.io endpoint.
 
-The same script is in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft and minecraft-lib:
-change it in all five.
+The same script is in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and
+jsonproxy: change it in all six.
 Only the standard library, so it runs on any runner.
 """
 import argparse
