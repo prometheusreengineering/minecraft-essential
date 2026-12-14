@@ -62,6 +62,13 @@ account either.
   `try { ... } catch (RuntimeException | LinkageError e) { Problems.report("what it does", e); }`. Mixins and
   injections that no longer fit are skipped, and CI fails on any of it.
 
+### Releasing
+
+Write the release notes in `.github/release-notes/v<version>.md`, bump the version in `pom.xml` (`<version>-essential`),
+commit, then push a tag like `v2.1.0`. The release workflow builds and tests that version (the tag sets it) and creates
+the GitHub release with the jar and those notes (GitHub's generated ones if the file is missing). The loader takes the
+first `.jar` of the latest release, so a release has exactly that one jar.
+
 ### AI
 
 The use of AI-generated code is allowed so long as
