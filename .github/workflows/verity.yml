@@ -32,6 +32,11 @@ on:
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
+    inputs:
+      loader_ref:
+        description: "Build the Prometheus loader from this prometheus-minecraft branch, tag or commit (empty: its latest release)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -45,11 +50,10 @@ concurrency:
 env:
   # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (several times a day).
   SNAPSHOT: https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot
-  # The Prometheus loader the games start with: the patch has no entry points of its own. Built from this ref of
-  # prometheus-minecraft, so a loader fix can be tested here before it's released.
-  LOADER_REF: main
-  # The minecraft-lib the core ships (patches use the core's copy in game): the version the loader's pom asks for.
-  LIB_REF: v1.1.1
+  # The Prometheus loader the games start with (the patch has no entry points of its own): its latest release, which
+  # is what players run, since the core asks GitHub for it on every launch. A manual run can build it from a
+  # prometheus-minecraft ref instead, to try a loader change before it's released.
+  LOADER_REF: ${{ inputs.loader_ref }}
   # The JaCoCo the pom's unit tests use, for the games' agent and the coverage report.
   JACOCO: "0.8.14"
 
@@ -135,26 +139,39 @@ jobs:
           name: prometheus-jar
           path: target/prometheus-*-essential.jar
           if-no-files-found: error
+      # patches.json from where the core reads it (Bootstrap's PATCHES_URL).
+      - name: Fetch the Prometheus loader's latest release
+        if: env.LOADER_REF == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: prometheusreengineering/prometheus-minecraft
+        run: |
+          tag="$(gh release view --repo "$REPO" --json tagName -q .tagName)"
+          mkdir loader
+          gh release download "$tag" --repo "$REPO" --dir loader \
+            --pattern 'prometheus-*-minecraft.jar' --pattern prometheus-core.jar --pattern prometheus-core.jar.sha256
+          echo "$(cut -c1-64 loader/prometheus-core.jar.sha256)  loader/prometheus-core.jar" | sha256sum -c -
+          rm loader/prometheus-core.jar.sha256
+          curl -fsSL --retry 5 --retry-all-errors -o loader/patches.json "https://raw.githubusercontent.com/$REPO/main/patches.json"
+          echo "Prometheus loader $tag (latest release)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
-        with:
-          repository: prometheusreengineering/minecraft-lib
-          ref: ${{ env.LIB_REF }}
-          path: lib-src
-          persist-credentials: false
-      - uses: actions/checkout@v7
+        if: env.LOADER_REF != ''
         with:
           repository: prometheusreengineering/prometheus-minecraft
           ref: ${{ env.LOADER_REF }}
           path: loader-src
           persist-credentials: false
-      # Their tests run in their own repos.
+      # With the minecraft-lib release the loader's pom asks for. Their tests run in their own repos.
       - name: Build the Prometheus loader
+        if: env.LOADER_REF != ''
         run: |
+          lib="v$(sed -n 's:.*<minecraft-lib.version>\(.*\)</minecraft-lib.version>.*:\1:p' loader-src/pom.xml)"
+          git clone -q --depth 1 --branch "$lib" https://github.com/prometheusreengineering/minecraft-lib lib-src
           mvn -B -f lib-src/pom.xml install -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip
           mvn -B -f loader-src/pom.xml -pl stage0,core -am package -DskipTests
           mkdir loader
           cp loader-src/stage0/target/prometheus-*-minecraft.jar loader-src/core/target/prometheus-core.jar loader-src/patches.json loader/
-          echo "Prometheus loader from prometheus-minecraft@$LOADER_REF ($(git -C loader-src rev-parse --short HEAD)), minecraft-lib@$LIB_REF ($(git -C lib-src rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
+          echo "Prometheus loader from prometheus-minecraft@$LOADER_REF ($(git -C loader-src rev-parse --short HEAD)), minecraft-lib $lib" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: prometheus-loader
