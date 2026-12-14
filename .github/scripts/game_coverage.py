@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reports the games' JaCoCo data against the classes each game actually ran.
 
-  game_coverage.py <jacococli.jar> <sources dir> <out dir> <game dir>...
+  game_coverage.py <jacococli.jar> <sources dir>[,<sources dir>...] <out dir> <game dir>...
 
 Each <game dir> holds a game's .exec file(s) and the classes its JaCoCo agent dumped (classdumpdir): the game's class
 loaders transform the patch's classes (Fabric, ModLauncher, LaunchWrapper...), so their bytecode, and with it JaCoCo's
@@ -9,9 +9,11 @@ class IDs, differs from the build's and the data only matches the dumped copies.
 <Class>.<class id>.class, and a game can load a class more than once (one copy per class loader), so the copies are
 split into sets with one copy of each class at most, one report per set: JaCoCo can't analyze two classes with one
 name together. Prints the XML reports it wrote, one per line, for coverage_report.py's --run (repeat the same name to
-union them: a line counts as covered if any game covered it).
+union them: a line counts as covered if any game covered it). A multi-module build gives its source dirs comma
+separated.
 
-The same script is in minecraft-lunar, minecraft-essential and minecraft-dawn: change it in all three.
+The same script is in minecraft-lunar, minecraft-essential, minecraft-dawn and prometheus-minecraft: change it in all
+four.
 Only the standard library, so it runs on any runner.
 """
 import os
@@ -46,6 +48,7 @@ def main(argv):
         raise SystemExit(__doc__)
     cli, sources, out = argv[0], argv[1], argv[2]
     os.makedirs(out, exist_ok=True)
+    sourcefiles = [arg for root in sources.split(",") if root for arg in ("--sourcefiles", root)]
     for game in argv[3:]:
         name = os.path.basename(os.path.normpath(game))
         execs = sorted(os.path.join(root, f) for root, _, files in os.walk(game) for f in files if f.endswith(".exec"))
@@ -62,7 +65,7 @@ def main(argv):
                 shutil.copyfile(source, target)
             xml = os.path.join(out, "%s-%d.xml" % (name, index))
             result = subprocess.run(["java", "-jar", cli, "report"] + execs + [
-                "--classfiles", classes, "--sourcefiles", sources, "--xml", xml],
+                "--classfiles", classes, "--xml", xml] + sourcefiles,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
             if result.returncode != 0 or not os.path.isfile(xml):
                 sys.stderr.write("::warning::%s: no report: %s\n" % (name, result.stdout.strip()[-500:]))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merges JaCoCo XML reports line by line and writes what GitHub shows of them.
 
-  coverage_report.py --run <name>=<jacoco.xml> [--run ...] --sources <dir> [--diff <file>]
+  coverage_report.py --run <name>=<jacoco.xml> [--run ...] [--sources <dir> ...] [--diff <file>]
                      [--json <file>] [--markdown <file>] [--annotations <file>] [--badge <file>]
 
 Each --run is one JaCoCo XML report (unit tests on Linux, on Windows, the games...), each made against the classes
@@ -10,16 +10,19 @@ minecraft-dawn ship relocate the libraries they shade, which changes the bytecod
 games' data can't be merged with the unit tests' as JaCoCo .exec files. A line counts as covered if any run covered
 it, and as a line at all if any run's report has it.
 
---sources is where the reports' packages are, relative to the repository (src/main/java), so paths match git's.
+--sources is where the reports' packages are, relative to the repository (src/main/java), so paths match git's. A
+multi-module build gives it once per module (or comma separated): each file is put under the first one that has it.
 --diff is `git diff --unified=0` output (base...head): the changed lines are counted, and the ones no run covered
 become annotations. --json is read back by pr_report.py (and is the next pull request's baseline), --markdown goes
 to the job summary and the Coverage check run, --badge is a shields.io endpoint.
 
-The same script is in minecraft-lunar, minecraft-essential and minecraft-dawn: change it in all three.
+The same script is in minecraft-lunar, minecraft-essential, minecraft-dawn and prometheus-minecraft: change it in all
+four.
 Only the standard library, so it runs on any runner.
 """
 import argparse
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -28,7 +31,16 @@ from collections import OrderedDict
 COMBINED = "combined"
 
 
-def read_report(path, sources):
+def source_path(roots, package, name):
+    """The file's path in the repository: under the first source root that has it, else the first root."""
+    paths = ["/".join(part for part in (root.strip("/"), package, name) if part) for root in roots]
+    for candidate in paths:
+        if os.path.isfile(candidate):
+            return candidate
+    return paths[0]
+
+
+def read_report(path, roots):
     """{file path: {line: covered}} from one JaCoCo XML report."""
     # JaCoCo's XML names its DTD; nothing here should fetch it.
     with open(path, "rb") as source:
@@ -38,7 +50,7 @@ def read_report(path, sources):
     files = {}
     for package in root.iter("package"):
         for sourcefile in package.findall("sourcefile"):
-            path_in_repo = "/".join(part for part in (sources.strip("/"), package.get("name"), sourcefile.get("name")) if part)
+            path_in_repo = source_path(roots, package.get("name"), sourcefile.get("name"))
             lines = files.setdefault(path_in_repo, {})
             for line in sourcefile.findall("line"):
                 number = int(line.get("nr"))
@@ -106,7 +118,7 @@ def ranges(numbers):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--run", action="append", default=[], metavar="NAME=XML")
-    parser.add_argument("--sources", default="src/main/java")
+    parser.add_argument("--sources", action="append", default=[], metavar="DIR")
     parser.add_argument("--diff")
     parser.add_argument("--json")
     parser.add_argument("--markdown")
@@ -115,12 +127,13 @@ def main(argv):
     args = parser.parse_args(argv)
     if not args.run:
         parser.error("no --run")
+    roots = [root for value in args.sources for root in value.split(",") if root] or ["src/main/java"]
 
     reports = OrderedDict()
     for run in args.run:
         name, _, path = run.partition("=")
         try:
-            files = read_report(path, args.sources)
+            files = read_report(path, roots)
             # The same name again (one report per game, say): one run, a line covered if any report covered it.
             reports[name] = merge({0: reports[name], 1: files}) if name in reports else files
         except (OSError, ET.ParseError) as e:

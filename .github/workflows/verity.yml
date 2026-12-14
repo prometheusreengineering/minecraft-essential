@@ -16,7 +16,7 @@ name: Verity
 on:
   push:
     branches: [main]
-    # The same list in minecraft-lunar, minecraft-essential and minecraft-dawn.
+    # The same list in minecraft-lunar, minecraft-essential, minecraft-dawn and prometheus-minecraft.
     paths-ignore: &unaffected
       # Nothing the build or the game run reads: docs, git and GitHub settings, and local development setup (IntelliJ,
       # Nix, direnv). Not .gitattributes, which changes the checkout's line endings.
@@ -64,7 +64,7 @@ jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
   # job after it with it. It runs whenever the code differs (main moved on since), and always on pull requests,
   # schedules and manual runs. A new Essential release in between is left to the daily run. The same job is in
-  # minecraft-lunar and minecraft-dawn.
+  # minecraft-lunar, minecraft-dawn and prometheus-minecraft.
   duplicates:
     name: Skip a tested merge
     runs-on: ubuntu-latest
