@@ -1,4 +1,5 @@
-<!-- Title: Conventional Commits, e.g. `fix: keep legacy capes in outfits` or `cosmetics: add 3 legacy hats`. -->
+<!-- Title: Conventional Commits, e.g. `fix: keep legacy capes in outfits`. Cosmetic IDs go to
+minecraft-essential-data instead. -->
 
 ## What and why
 
@@ -12,6 +13,7 @@ version. CI runs every version and loader through Verity. -->
 ## Checklist
 
 - [ ] `mvn package` passes.
+- [ ] New code has unit tests (the Coverage check marks the lines no test or game reached).
 - [ ] New code targets Java 8 (no `var`, `List.of`, records, ...).
 - [ ] New mixins are listed in `prometheus.essential.mixins.json`, target named methods or `INVOKE` sites (never
       `lambda$...`), and their targets exist in current Essential builds.

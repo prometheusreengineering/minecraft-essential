@@ -39,9 +39,9 @@ body:
   - type: input
     id: prometheus
     attributes:
-      label: Prometheus version
-      description: From the jar's name, e.g. `prometheus-1.7.2-essential.jar`.
-      placeholder: 1.7.2
+      label: Prometheus loader version
+      description: From the name of the jar in your `mods` folder, e.g. `prometheus-2.0.2-minecraft.jar`. The loader keeps this patch up to date itself.
+      placeholder: 2.0.2
     validations:
       required: true
   - type: input
@@ -67,8 +67,9 @@ body:
     attributes:
       label: Log
       description: |
-        Attach `logs/latest.log` (and the crash report from `crash-reports/`, if the game crashed), or paste a link
-        to it. Lines starting with `Prometheus:` are especially useful.
+        Attach `logs/essential.log` from the Prometheus folder (`%APPDATA%\.minecraft\prometheus` on Windows,
+        `~/Library/Application Support/prometheus` on macOS, `~/.local/share/prometheus` on Linux), and the game's
+        `logs/latest.log`. If the game crashed, add the crash report from `crash-reports/`.
     validations:
       required: true
   - type: checkboxes
@@ -76,7 +77,7 @@ body:
     attributes:
       label: Checks
       options:
-        - label: I'm on the latest Prometheus release.
+        - label: I'm on the latest Prometheus loader release.
           required: true
         - label: I searched the existing issues.
           required: true
