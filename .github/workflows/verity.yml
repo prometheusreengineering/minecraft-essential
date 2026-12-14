@@ -18,9 +18,12 @@ on:
     branches: [main]
     # The same list in minecraft-lunar, minecraft-essential and minecraft-dawn.
     paths-ignore: &unaffected
-      # Nothing the build or the game run reads: docs, and local development setup (IntelliJ, Nix, direnv).
+      # Nothing the build or the game run reads: docs, git and GitHub settings, and local development setup (IntelliJ,
+      # Nix, direnv). Not .gitattributes, which changes the checkout's line endings.
       - "**.md"
       - LICENSE
+      - "**/.gitignore"
+      - .github/ISSUE_TEMPLATE/**
       - .idea/**
       - .run/**
       - flake.nix
