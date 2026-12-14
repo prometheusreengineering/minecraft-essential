@@ -13,8 +13,6 @@
             <list>
               <option value="clean" />
               <option value="package" />
-              <option value="-e" />
-              <option value="-X" />
             </list>
           </option>
           <option name="multimoduleDir" />
