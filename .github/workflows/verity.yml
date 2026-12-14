@@ -353,7 +353,8 @@ jobs:
 
   # Fills the caches of each cache group that has none yet (about once a week, and after each Essential release).
   prepare:
-    name: ${{ matrix.name }}
+    # Not matrix.name, which Verity ends in -prepare: this reads "Prepare Linux-g1".
+    name: Prepare ${{ matrix.os }}-g${{ matrix.group }}
     needs: [build, plan]
     if: ${{ needs.plan.outputs.has-prepare == 'true' }}
     # The test jobs can still download what they need themselves.
