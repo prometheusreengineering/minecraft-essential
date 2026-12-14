@@ -1,0 +1,71 @@
+name: Release
+
+# Push a tag like v2.0.3 to:
+#   1. build and test it with the tag's version (the pom's <version> is only for local builds),
+#   2. create a GitHub release with the patch jar attached and .github/release-notes/<tag>.md as its notes (GitHub's
+#      generated notes when there's no such file).
+# The Prometheus loader takes the first .jar of this repo's latest release, so the release has exactly the one jar.
+# Run again, an existing release gets the files again.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # the GitHub release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Set version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mvn -B -ntp versions:set -DnewVersion="$VERSION-essential" -DgenerateBackupPoms=false
+      # The latest release, for compiling (MixinTargetsTest checks every target against it).
+      - name: Fetch the latest Essential (compile-time only)
+        run: |
+          version="$(curl -fsSL --retry 3 'https://api.modrinth.com/v2/project/essential/version' \
+            | jq -r '[.[] | select(.version_type == "release")] | sort_by(.date_published) | last | .version_number')"
+          [ -n "$version" ] && [ "$version" != null ] || { echo "::error::No Essential release on Modrinth."; exit 1; }
+          meta="$(curl -fsSL --retry 3 "https://api.essential.gg/mods/v1/essential:essential/versions/$version/platforms/forge_1-8-9/download")"
+          curl -fsSL --retry 3 "$(jq -r .url <<<"$meta")" -o lib/essential.mock.jar
+          echo "$(jq -r .checksum <<<"$meta")  lib/essential.mock.jar" | md5sum -c -
+          echo "Built against Essential $version" >> "$GITHUB_STEP_SUMMARY"
+
+      # Build and test before releasing, so a failing build releases nothing.
+      - name: Build and test
+        run: mvn -B -ntp verify
+
+      - name: Collect files
+        run: |
+          mkdir -p dist
+          cp "target/prometheus-$VERSION-essential.jar" dist/
+          ls -l dist
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$VERSION" "$@"
+          fi
