@@ -1,6 +1,7 @@
 # minecraft-essential
 
-The Prometheus' patch for Essential Mod.
+A [Prometheus](https://github.com/prometheusreengineering/prometheus-minecraft) patch for Essential Mod that unlocks every
+cosmetic and emote in your game, including legacy ones Essential no longer sells.
 
 [![Download Count](https://img.shields.io/github/downloads/prometheusreengineering/minecraft-essential/total?style=for-the-badge)](https://github.com/prometheusreengineering/minecraft-essential/releases/)
 [![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
@@ -15,41 +16,44 @@ The Prometheus' patch for Essential Mod.
 | Fabric   | 1.16+    |
 | NeoForge | 1.20+    |
 
-Prometheus needs Essential newer than 1.5.0, and is checked in-game against every new Essential release. If Essential
-changes in a way Prometheus doesn't know yet, or with an older Essential, the game doesn't crash: the parts that no
-longer fit are skipped and logged, until Prometheus is updated.
-
-Install the [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest) in
-your `mods` folder. It downloads this patch (and keeps it up to date) when Essential is installed. The patch jar on this
-repo's releases is what the loader downloads; it doesn't load by itself.
+> [!IMPORTANT]
+> This repo's releases aren't for you to download: they're for the
+> [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest), which installs
+> them for you.
 
 ## Features
 
-- Unlocks ALL cosmetics and emotes, including ones Essential no longer sells (see below).
-- Keeps legacy cosmetics in your outfits, even though Essential's servers don't save them. Changes you make on another
-  device still win.
-- Dumps ALL cosmetics and emotes data into `prometheus/essential/dumps`, one file per cosmetic.
-- Lightweight and non-invasive. If an Essential update changes something Prometheus hooks into, that part is skipped
+- **Every cosmetic and emote unlocked**, so you can equip anything in Essential's wardrobe.
+- **Legacy cosmetics come back**: ones Essential removed from its store or sold for a limited time
+  ([how](#legacy-cosmetics)).
+- **Your outfits keep them**: Prometheus remembers legacy cosmetics you equip, which Essential's servers drop. A change
+  you make on another device still wins.
+- **Every cosmetic's data saved** to `essential/dumps/`, one file per cosmetic, if you want to look inside.
+- **Safe across Essential updates**: if an update changes something Prometheus hooks into, that part is skipped
   instead of crashing your game.
 
-Unlocking happens in your game only. Essential's servers still save only the cosmetics you own, so other players most
-likely see only those.
+> [!NOTE]
+> Everything is unlocked in your game only. Essential's servers still save only the cosmetics you own, so other players
+> see only those.
 
-### Where Prometheus keeps its files
+## Files
 
-One folder, shared by every instance and launcher:
+Prometheus keeps its files in one folder, shared by every instance and launcher:
 
-| OS      | Folder                                                                   |
-|:--------|--------------------------------------------------------------------------|
-| Windows | `%APPDATA%\.minecraft\prometheus\essential` (also when you use Prism, etc.) |
-| macOS   | `~/Library/Application Support/prometheus/essential`                     |
-| Linux   | `~/.local/share/prometheus/essential` (or under `$XDG_DATA_HOME`)         |
+| OS      | Folder                                                       |
+|:--------|--------------------------------------------------------------|
+| Windows | `%APPDATA%\.minecraft\prometheus`, also with Prism and others |
+| macOS   | `~/Library/Application Support/prometheus`                   |
+| Linux   | `~/.local/share/prometheus`, or under `$XDG_DATA_HOME`        |
 
-Set the `PROMETHEUS_FOLDER` environment variable to use another folder. Inside it:
+To use another folder, set the `PROMETHEUS_FOLDER` environment variable. Inside it:
 
-- `cosmetics.json`: the legacy cosmetic IDs Prometheus asks Essential for (below).
-- `outfits.json`: the outfit changes Prometheus remembers for you on this computer.
-- `dumps/<TYPE>/<ID>.json`: every cosmetic Essential has sent you.
+| File                                 | What it holds                                                    |
+|:-------------------------------------|------------------------------------------------------------------|
+| `essential/cosmetics.json`           | The legacy cosmetic IDs Prometheus asks Essential for ([below](#legacy-cosmetics)). |
+| `essential/outfits.json`             | The outfit changes Prometheus remembers for you on this computer. |
+| `essential/dumps/<TYPE>/<ID>.json`   | Every cosmetic Essential has sent you.                            |
+| `logs/essential.log`                 | What Prometheus did, and anything it had to skip. Attach it to bug reports. |
 
 ## Legacy cosmetics
 
@@ -78,6 +82,10 @@ Have IDs that aren't on the list? Please [share them](CONTRIBUTING.md#cosmetic-c
 ## Disclaimer
 
 This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
+
+Prometheus is not affiliated with or endorsed by Essential or its developers. Essential and its cosmetics belong to
+their owners. Using Prometheus may go against Essential's terms of service: you use it at your own risk, including to
+your Essential account.
 
 ## License
 
