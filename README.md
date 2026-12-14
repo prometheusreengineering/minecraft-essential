@@ -16,6 +16,8 @@ cosmetic and emote in your game, including legacy ones Essential no longer sells
 | Fabric   | 1.16+    |
 | NeoForge | 1.20+    |
 
+That's every version Essential ships.
+
 > [!IMPORTANT]
 > This repo's releases aren't for you to download: they're for the
 > [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest), which installs
