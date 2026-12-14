@@ -20,8 +20,8 @@ badge writes <badge.json> (a shields.io endpoint) to <path> on <branch>, an orph
 
 Run by .github/workflows/pr-report.yml (on workflow_run), which only reads the test run's artifacts: no code from
 the pull request runs here. GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_API_URL come from Actions. The same script is
-in minecraft-lunar, minecraft-essential, minecraft-dawn and prometheus-minecraft: change it in all four. Only the
-standard library.
+in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft and minecraft-lib: change it in all five.
+Only the standard library.
 """
 import argparse
 import base64
