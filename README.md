@@ -81,4 +81,4 @@ This project is intended for educational purposes only. We are not responsible f
 
 ## License
 
-GPLv3 © Prometheus Reengineering
+AGPL-3.0-or-later © Prometheus Reengineering
