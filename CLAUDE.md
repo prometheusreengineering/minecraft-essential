@@ -65,7 +65,7 @@ Extract only the packages you need into a scratch dir first; the jar holds ~6300
   - Locally, as CI does:
     1. Download `recording.jsonl` and `cm-replay.jar` from `https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot/`.
     2. Run `java -jar cm-replay.jar recording.jsonl`.
-    3. Build prometheus-minecraft (`mvn package` there) and copy `stage0/target/prometheus-*-minecraft.jar`, `core/target/prometheus-core.jar` and `patches.json` into `loader/`, then run `.github/scripts/verity_profile.sh <Essential version>` (it rewrites `verity.json`; don't commit that).
+    3. Put the latest prometheus-minecraft release's `prometheus-*-minecraft.jar` and `prometheus-core.jar`, and its `main` branch's `patches.json`, into `loader/` (or build them there, to try a loader change), then run `.github/scripts/verity_profile.sh <Essential version>` (it rewrites `verity.json`; don't commit that).
     4. Run `java -jar verity-cli-*-all.jar run verity.json -o 1.8.9-forge,1.20.1-fabric -p 3`.
 
     CI fetches `lib/essential.mock.jar` from Essential's API; locally, put the latest Forge 1.8.9 build there yourself, pass the Essential version to the script (as CI does), or Verity takes each target's newest build, older ones included.

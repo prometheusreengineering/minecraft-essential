@@ -28,7 +28,28 @@ mvn -B package
 
 On every pull request, CI also starts the patch in game, with the latest Essential, on every Minecraft version and
 loader Essential ships for, on Linux and Windows ([Verity](https://github.com/prometheusreengineering/verity)). Nothing
-signs in: it replays a recorded session, so pull requests from forks run it too.
+signs in: it replays a recorded session, so pull requests from forks run it too. The Tests, Games and Coverage checks
+on the pull request show the results, and the Coverage check marks the lines your change added that nothing ran.
+
+### Running it in game
+
+1. Install Essential and the
+   [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest) in an instance's
+   `mods` folder (Prism, the official launcher, ...).
+2. Add this JVM argument to the instance, so the loader takes your build instead of downloading the released patch:
+   ```
+   -Dprometheus.patch.minecraft-essential.path=<this repo>/target/prometheus-<version>-essential.jar
+   ```
+   Add `-Dprometheus.debug=true` for debug lines too.
+3. Start the game. The patch logs to `logs/essential.log` in the Prometheus folder (`%APPDATA%\.minecraft\prometheus` on
+   Windows, `~/Library/Application Support/prometheus` on macOS, `~/.local/share/prometheus` on Linux), and keeps its
+   files in `essential/` next to it.
+
+Remove the argument afterwards, or the loader keeps loading that jar.
+
+To run CI's in-game check on your machine instead, follow the local steps in [CLAUDE.md](CLAUDE.md#building--checking):
+they replay the recorded session with [Verity](https://github.com/prometheusreengineering/verity), so you need no
+account either.
 
 ### Mixins
 
