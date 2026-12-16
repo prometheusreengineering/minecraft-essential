@@ -6,8 +6,8 @@
   pr_report.py status-badges --results <dir> --games-label <label> --out <dir>
   pr_report.py badge --file <badge.json> [--branch badges] [--path coverage.json]
   pr_report.py discord --workflow <name> --conclusion <conclusion> --event <event> --branch <branch> --sha <sha>
-                       --message <commit message> --details <url> [--results <dir>] [--coverage <dir>]
-                       [--baseline <coverage.json>] [--dry-run]
+                       --message <commit message> --details <url> [--run-id <id>] [--results <dir>]
+                       [--coverage <dir>] [--baseline <coverage.json>] [--dry-run]
 
 checks creates two check runs on <sha>, the commit the run tested:
   - "Coverage", from coverage_report.py's output in <dir> (coverage.json, coverage.md, annotations.json): the
@@ -27,7 +27,9 @@ game runs under <results>/games-*, as the Games check counts them. A repository 
 badge writes <badge.json> (a shields.io endpoint) to <path> on <branch>, an orphan branch made on first use.
 
 discord posts one embed for the run to the Discord webhook in DISCORD_WEBHOOK (nothing without it): the result, the
-unit tests and games passed with the first failures by name, and coverage with its change from <baseline>. The
+unit tests and games passed with the first failures by name, the jobs of run <id> that failed and at which step (a
+game that fails before it starts, such as a failed download, leaves no results to count), and coverage with its
+change from <baseline>. The
 commit message is the pull request author's text, so the embed mentions no one. --dry-run prints it instead.
 
 Run by .github/workflows/pr-report.yml (on workflow_run), which only reads the test run's artifacts: no code from
@@ -273,6 +275,25 @@ def failures(names):
     return ": " + shown + (" and %d more" % more if more > 0 else "")
 
 
+def failed_jobs(run_id):
+    """["<job> at <step>"] for the run's failed jobs, from the API; [] without a run or a token."""
+    if not run_id or not os.environ.get("GITHUB_TOKEN"):
+        return []
+    jobs = []
+    for page in range(1, 11):
+        found = (api("GET", repo() + "/actions/runs/%s/jobs?per_page=100&page=%d" % (run_id, page)) or {}).get("jobs", [])
+        jobs += found
+        if len(found) < 100:
+            break
+    failed = []
+    for job in jobs:
+        if job.get("conclusion") not in ("failure", "timed_out"):
+            continue
+        steps = [step["name"] for step in job.get("steps", []) if step.get("conclusion") in ("failure", "timed_out")]
+        failed.append(job["name"] + (" at %s" % steps[0] if steps else ""))
+    return failed
+
+
 def discord_embed(args):
     lines = []
     results = args.results or ""
@@ -293,6 +314,9 @@ def discord_embed(args):
         if baseline:
             line += " (%+.1f)" % (total["percent"] - baseline["runs"]["combined"]["percent"])
         lines.append(line)
+    jobs = failed_jobs(args.run_id)
+    if jobs:
+        lines.append("**Failed jobs** %d%s" % (len(jobs), failures(jobs)))
     if not lines:
         lines.append("No results: every job was skipped, as when a pull request already tested this code.")
     verdict = {"success": "passed", "failure": "failed"}.get(args.conclusion, args.conclusion.replace("_", " "))
@@ -359,6 +383,7 @@ def main(argv):
     for name in ("--workflow", "--conclusion", "--event", "--branch", "--sha", "--details"):
         post.add_argument(name, required=True)
     post.add_argument("--message", default="")
+    post.add_argument("--run-id")
     post.add_argument("--results")
     post.add_argument("--coverage")
     post.add_argument("--baseline")

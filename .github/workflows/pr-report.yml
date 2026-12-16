@@ -107,7 +107,7 @@ jobs:
           MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
         run: |
           python3 -I .github/scripts/pr_report.py discord --workflow "$WORKFLOW" --conclusion "$CONCLUSION" \
-            --event "$EVENT" --branch "$BRANCH" --sha "$SHA" --message "$MESSAGE" --details "$RUN_URL" \
+            --event "$EVENT" --branch "$BRANCH" --sha "$SHA" --message "$MESSAGE" --details "$RUN_URL" --run-id "$RUN_ID" \
             --results artifacts --coverage artifacts/coverage-summary --baseline baseline/coverage.json
 
   # The only job that writes to the repository: the badges' JSON, on a branch that holds nothing else.
