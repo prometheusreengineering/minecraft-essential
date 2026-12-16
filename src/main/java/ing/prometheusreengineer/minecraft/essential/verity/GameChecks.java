@@ -232,11 +232,16 @@ public final class GameChecks {
             if (!missing.isEmpty()) throw new AssertionError(missing.size() + " not dumped: " + cap(missing));
         });
 
-        check("outfit overrides survive Essential's outfit sync", () -> {
+        check("outfit and settings overrides survive Essential's outfit sync", () -> {
             if (expired.isEmpty()) throw new AssertionError("no expired cosmetic to equip");
             Cosmetic legacy = expired.get(0);
             String slot = legacy.getSlot().getId();
+            List<gg.essential.mod.cosmetics.settings.CosmeticSetting> settings = Collections.<gg.essential.mod.cosmetics.settings.CosmeticSetting>singletonList(
+                    new gg.essential.mod.cosmetics.settings.CosmeticSetting.Variant(legacy.getId(), true,
+                            new gg.essential.mod.cosmetics.settings.CosmeticSetting.Variant.Data("prometheus")));
+            // what MixinOutfitManager records when the player equips it and changes its settings
             EssentialOutfitOverrides.setSlot(TEST_OUTFIT, slot, legacy.getId());
+            EssentialOutfitOverrides.setSettings(TEST_OUTFIT, legacy.getId(), settings);
             try {
                 // What the server sends after a restart: the outfit without the legacy cosmetic it can't store.
                 CosmeticOutfit fromServer = new CosmeticOutfit(TEST_OUTFIT, "Verity", null, Collections.emptyMap(),
@@ -247,6 +252,8 @@ public final class GameChecks {
                 if (!legacy.getId().equals(equipped)) {
                     throw new AssertionError("slot " + slot + " has " + equipped + " instead of " + legacy.getId());
                 }
+                Object kept = converted.get(0).getCosmeticSettings().get(legacy.getId());
+                if (!settings.equals(kept)) throw new AssertionError(legacy.getId() + "'s settings are " + kept + " instead of " + settings);
             } finally {
                 EssentialOutfitOverrides.removeOutfit(TEST_OUTFIT);
             }
