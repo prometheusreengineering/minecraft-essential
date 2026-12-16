@@ -64,7 +64,7 @@ account either.
 
 ### Releasing
 
-Write the release notes in `.github/release-notes/v<version>.md`, bump the version in `pom.xml` (`<version>-essential`),
+Write the release notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), bump the version in `pom.xml` (`<version>-essential`),
 commit, then push a tag like `v2.1.0`. The release workflow builds and tests that version (the tag sets it) and creates
 the GitHub release with the jar and those notes (GitHub's generated ones if the file is missing). The loader takes the
 first `.jar` of the latest release, so a release has exactly that one jar.
