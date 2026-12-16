@@ -8,6 +8,8 @@ import gg.essential.lib.gson.JsonParser;
 import gg.essential.network.connectionmanager.Connection;
 import ing.prometheusreengineer.minecraft.essential.Problems;
 import ing.prometheusreengineer.minecraft.essential.serial.EssentialCosmeticsManager;
+import ing.prometheusreengineer.minecraft.essential.serial.FileChecks;
+import ing.prometheusreengineer.minecraft.util.os.OS;
 import ing.prometheusreengineer.verity.api.Verity;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
@@ -25,6 +27,7 @@ import java.lang.reflect.Method;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -65,6 +68,7 @@ public final class VerityChecks {
             }
         });
         checkMixins();
+        checkFiles();
         // Offline (no Microsoft account) Essential can't connect, so only the above run.
         boolean online = !"false".equals(System.getProperty("prometheus.verity.online"));
         final String replay = System.getProperty(REPLAY_PROPERTY);
@@ -89,6 +93,48 @@ public final class VerityChecks {
             });
         }
         GameChecks.start(online);
+    }
+
+    /**
+     * What only happens at launch or over several launches, on files in a scratch folder (FileChecks): a saved
+     * outfits.json, how overrides resolve against the server's outfits, and older folder layouts.
+     */
+    private static void checkFiles() {
+        Path scratch;
+        try {
+            scratch = FileChecks.scratch();
+        } catch (IOException e) {
+            Verity.fail("scratch folder for the file checks", e);
+            return;
+        }
+        try {
+            fileCheck("a saved outfits.json loads at launch", () -> FileChecks.overridesFile(Files.createDirectories(scratch.resolve("load"))));
+            fileCheck("outfit overrides resolve against the server's outfits", () -> FileChecks.overrideResolution(Files.createDirectories(scratch.resolve("resolve")), "PROMETHEUS_VERITY"));
+            fileCheck("older folder layouts move to the global folder", () -> FileChecks.folderMigration(Files.createDirectories(scratch.resolve("folders")), OS.isOnWindows()));
+        } finally {
+            try {
+                FileChecks.delete(scratch);
+            } catch (IOException e) {
+                Verity.log("could not delete " + scratch + ": " + e);
+            }
+        }
+    }
+
+    private interface FileCheck {
+        void run() throws IOException;
+    }
+
+    private static void fileCheck(String name, final FileCheck check) {
+        Verity.test(name, new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    check.run();
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        });
     }
 
     /**
