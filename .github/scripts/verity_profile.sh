@@ -7,6 +7,10 @@
 # -Dprometheus.core.path and -Dprometheus.patch.minecraft-essential.path, and the core reads patches.json from the
 # prometheus folder's cache, offline, so a run never asks GitHub for anything.
 #
+# Each game gets its own prometheus folder: ./prometheus is copied to .prometheus in its game directory (the profile's
+# files), and -Dprometheus.folder names it relative to the game's working directory. Verity runs several games at once
+# on a runner, and with one shared folder a game's saves overwrite another's between its save and check.
+#
 # With jacoco/jacocoagent.jar present (the verity job downloads it), every game also runs with the JaCoCo agent,
 # measuring the patch's classes into coverage/game.exec; verity/Coverage writes it before Verity stops the game. The
 # game's class loaders change the patch's bytecode, so the agent keeps the classes as each game ran them in
@@ -17,7 +21,8 @@ essential="$1"
 # a path Java on Windows reads too (D:/a/..., not /d/a/...)
 root="$(cygpath -m "$PWD" 2>/dev/null || pwd)"
 patch="$(ls target/prometheus-*-essential.jar)"
-folder="$root/prometheus"
+# not ./prometheus, a relative folder the patches move their files out of
+folder=".prometheus"
 
 mkdir -p prometheus/cache
 cp loader/patches.json prometheus/cache/patches.json
@@ -31,6 +36,7 @@ fi
 
 jq --arg v "$essential" \
    --arg folder "$folder" \
+   --arg prepared "$root/prometheus" \
    --arg core "$root/loader/prometheus-core.jar" \
    --arg patch "$root/$patch" \
    --arg agent "$agent" \
@@ -40,5 +46,6 @@ jq --arg v "$essential" \
         "-Dprometheus.offline=true",
         "-Dprometheus.core.path=" + $core,
         "-Dprometheus.patch.minecraft-essential.path=" + $patch
-      ] + (if $agent == "" then [] else [$agent] end)' verity.json > profile.json
+      ] + (if $agent == "" then [] else [$agent] end)
+    | .files = [{from: $prepared, to: $folder}] + (.files // [])' verity.json > profile.json
 mv profile.json verity.json
