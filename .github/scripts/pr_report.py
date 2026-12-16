@@ -5,6 +5,7 @@
   pr_report.py issue --workflow <name> --conclusion <conclusion> --details <url>
   pr_report.py status-badges --results <dir> --games-label <label> --out <dir>
   pr_report.py badge --file <badge.json> [--branch badges] [--path coverage.json]
+  pr_report.py missing-games --junit <junit.xml> --games <game>[,<game>...] [--label <label>]
   pr_report.py discord --workflow <name> --conclusion <conclusion> --event <event> --branch <branch> --sha <sha>
                        --message <commit message> --details <url> [--run-id <id>] [--results <dir>]
                        [--coverage <dir>] [--baseline <coverage.json>] [--dry-run]
@@ -25,6 +26,11 @@ status-badges writes two shields.io endpoints to <out>: unit-tests.json, from th
 game runs under <results>/games-*, as the Games check counts them. A repository without games gets no games.json.
 
 badge writes <badge.json> (a shields.io endpoint) to <path> on <branch>, an orphan branch made on first use.
+
+missing-games adds a failing test suite to <junit.xml> (made if needed) for each of a game job's games that has none,
+named "<game> <label>" with a label: a game whose job failed before it ran (a failed download, a runner problem)
+leaves no result, and would otherwise be left out of the counts in the Games check, the badges, the site and Discord.
+The game jobs run it last, with the games they were given.
 
 discord posts one embed for the run to the Discord webhook in DISCORD_WEBHOOK (nothing without it): the result, the
 unit tests and games passed with the first failures by name, the jobs of run <id> that failed and at which step (a
@@ -143,7 +149,7 @@ def game_rows(results):
                              for case in suite.findall("testcase"))
                 skipped = not failed and any(case.find("skipped") is not None for case in suite.findall("testcase"))
                 state = "❌ failed" if failed else "⏭️ skipped" if skipped else "✅ passed"
-                game = re.sub(r"\s*\((Linux|Windows|macOS)\)$", "", suite.get("name", "?"))
+                game = suite_name(suite.get("name", "?"))
                 rows.setdefault(game, {})[system] = state
     return rows, systems
 
@@ -205,6 +211,43 @@ def status_badges(args):
         with open(os.path.join(args.out, "games.json"), "w", encoding="utf-8") as out:
             json.dump(badge, out)
         print("games: " + badge["message"])
+
+
+def suite_name(name):
+    """A test suite's game, without the OS some jobs add: '1.8.9 forge (Linux)' -> '1.8.9 forge'."""
+    return re.sub(r"\s*\((Linux|Windows|macOS)\)$", "", name.strip())
+
+
+def missing_games(args):
+    games = [game.strip() + (" " + args.label if args.label else "") for game in args.games.split(",") if game.strip()]
+    root = None
+    if os.path.isfile(args.junit):
+        try:
+            root = ET.parse(args.junit).getroot()
+        except ET.ParseError as e:
+            print("::warning::%s: %s, starting a new one" % (args.junit, e))
+    if root is None:
+        root = ET.Element("testsuites")
+    elif root.tag == "testsuite":
+        wrapper = ET.Element("testsuites")
+        wrapper.append(root)
+        root = wrapper
+    present = {suite_name(suite.get("name", "")) for suite in root.iter("testsuite")}
+    added = []
+    for game in games:
+        if suite_name(game) in present:
+            continue
+        suite = ET.SubElement(root, "testsuite", name=game, tests="1", failures="1", errors="0", skipped="0")
+        case = ET.SubElement(suite, "testcase", classname=game, name="the game ran")
+        failure = ET.SubElement(case, "failure", message="no result: the job failed before this game ran")
+        failure.text = "The job failed before this game ran or wrote its result (a download, the runner): see its log."
+        added.append(game)
+    if not added:
+        print("Every game has a result")
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(args.junit)), exist_ok=True)
+    ET.ElementTree(root).write(args.junit, encoding="utf-8", xml_declaration=True)
+    print("::warning::No result, counted as failed: " + ", ".join(added))
 
 
 def issue(args):
@@ -379,6 +422,10 @@ def main(argv):
     endpoint.add_argument("--file", required=True)
     endpoint.add_argument("--branch", default="badges")
     endpoint.add_argument("--path", default="coverage.json")
+    missing = commands.add_parser("missing-games")
+    missing.add_argument("--junit", required=True)
+    missing.add_argument("--games", required=True)
+    missing.add_argument("--label")
     post = commands.add_parser("discord")
     for name in ("--workflow", "--conclusion", "--event", "--branch", "--sha", "--details"):
         post.add_argument(name, required=True)
@@ -398,6 +445,8 @@ def main(argv):
         issue(args)
     elif args.command == "status-badges":
         status_badges(args)
+    elif args.command == "missing-games":
+        missing_games(args)
     elif args.command == "discord":
         discord(args)
     else:
