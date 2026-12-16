@@ -5,6 +5,9 @@
   pr_report.py issue --workflow <name> --conclusion <conclusion> --details <url>
   pr_report.py status-badges --results <dir> --games-label <label> --out <dir>
   pr_report.py badge --file <badge.json> [--branch badges] [--path coverage.json]
+  pr_report.py discord --workflow <name> --conclusion <conclusion> --event <event> --branch <branch> --sha <sha>
+                       --message <commit message> --details <url> [--results <dir>] [--coverage <dir>]
+                       [--baseline <coverage.json>] [--dry-run]
 
 checks creates two check runs on <sha>, the commit the run tested:
   - "Coverage", from coverage_report.py's output in <dir> (coverage.json, coverage.md, annotations.json): the
@@ -23,10 +26,14 @@ game runs under <results>/games-*, as the Games check counts them. A repository 
 
 badge writes <badge.json> (a shields.io endpoint) to <path> on <branch>, an orphan branch made on first use.
 
+discord posts one embed for the run to the Discord webhook in DISCORD_WEBHOOK (nothing without it): the result, the
+unit tests and games passed with the first failures by name, and coverage with its change from <baseline>. The
+commit message is the pull request author's text, so the embed mentions no one. --dry-run prints it instead.
+
 Run by .github/workflows/pr-report.yml (on workflow_run), which only reads the test run's artifacts: no code from
 the pull request runs here. GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_API_URL come from Actions. The same script is
-in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and jsonproxy: change it
-in all six.
+in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib, jsonproxy, verity,
+assetviewer and prometheusreengineer.ing: change it in all nine.
 Only the standard library.
 """
 import argparse
@@ -165,9 +172,10 @@ def shield(label, passed, total):
     return {"schemaVersion": 1, "label": label, "message": "%d/%d passed" % (passed, total), "color": color}
 
 
-def status_badges(args):
+def unit_tests(results):
+    """{(class, name): failed} from the JUnit XML files under results/unit-*: a test failed if it failed in any run."""
     tests = {}
-    for path in glob.glob(os.path.join(args.results, "unit-*", "**", "*.xml"), recursive=True):
+    for path in glob.glob(os.path.join(results, "unit-*", "**", "*.xml"), recursive=True):
         try:
             root = ET.parse(path).getroot()
         except ET.ParseError as e:
@@ -177,6 +185,11 @@ def status_badges(args):
             key = (case.get("classname", ""), case.get("name", ""))
             failed = case.find("failure") is not None or case.find("error") is not None
             tests[key] = tests.get(key, False) or failed
+    return tests
+
+
+def status_badges(args):
+    tests = unit_tests(args.results)
     os.makedirs(args.out, exist_ok=True)
     if tests:
         badge = shield("unit tests", sum(1 for failed in tests.values() if not failed), len(tests))
@@ -246,6 +259,81 @@ def badge(args):
     print("Updated %s on %s" % (args.path, args.branch))
 
 
+# The embed's color: GitHub's green and red, grey for anything else (skipped, timed out, ...).
+COLORS = {"success": 0x2EA043, "failure": 0xCF222E}
+NAMES_SHOWN = 5
+
+
+def failures(names):
+    """': a, b, c and 4 more' for the first NAMES_SHOWN names, '' for none."""
+    if not names:
+        return ""
+    shown = ", ".join(names[:NAMES_SHOWN])
+    more = len(names) - NAMES_SHOWN
+    return ": " + shown + (" and %d more" % more if more > 0 else "")
+
+
+def discord_embed(args):
+    lines = []
+    results = args.results or ""
+    tests = unit_tests(results) if results else {}
+    if tests:
+        failed = sorted("%s.%s" % (cls.rsplit(".", 1)[-1], name) for (cls, name), bad in tests.items() if bad)
+        lines.append("**Tests** %d/%d passed%s" % (len(tests) - len(failed), len(tests), failures(failed)))
+    rows, _ = game_rows(results) if results else ({}, [])
+    if rows:
+        runs = [(game, system, state) for game in sorted(rows, key=version_key) for system, state in rows[game].items()]
+        failed = ["%s (%s)" % (game, system) for game, system, state in runs if state.startswith("❌")]
+        lines.append("**Games** %d/%d passed%s" % (len(runs) - len(failed), len(runs), failures(failed)))
+    current = json.loads(read(os.path.join(args.coverage, "coverage.json"), "null") or "null") if args.coverage else None
+    if current:
+        total = current["runs"]["combined"]
+        line = "**Coverage** %.1f%% of %d lines" % (total["percent"], total["lines"])
+        baseline = json.loads(read(args.baseline, "null") or "null") if args.baseline else None
+        if baseline:
+            line += " (%+.1f)" % (total["percent"] - baseline["runs"]["combined"]["percent"])
+        lines.append(line)
+    if not lines:
+        lines.append("No results: every job was skipped, as when a pull request already tested this code.")
+    verdict = {"success": "passed", "failure": "failed"}.get(args.conclusion, args.conclusion.replace("_", " "))
+    title = args.message.strip().split("\n")[0][:200]
+    return {
+        # The commit message is the pull request author's text: let it mention no one.
+        "allowed_mentions": {"parse": []},
+        "embeds": [{
+            "title": "%s: %s %s" % (os.environ.get("GITHUB_REPOSITORY", "").split("/")[-1], args.workflow, verdict),
+            "url": args.details,
+            "color": COLORS.get(args.conclusion, 0x8C959F),
+            "description": "\n".join(lines),
+            "footer": {"text": "%s on %s · %s · %s" % (args.event.replace("_", " "), args.branch, args.sha[:7], title)},
+        }],
+    }
+
+
+def discord(args):
+    payload = discord_embed(args)
+    if args.dry_run:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+    webhook = os.environ.get("DISCORD_WEBHOOK", "")
+    if not webhook:
+        print("No DISCORD_WEBHOOK: nothing posted")
+        return
+    request = urllib.request.Request(webhook, data=json.dumps(payload).encode("utf-8"), method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": "prometheus-pr-report"})
+    try:
+        with urllib.request.urlopen(request) as response:
+            response.read()
+    except urllib.error.HTTPError as e:
+        # Report only: a Discord outage never fails the run.
+        print("::warning::Discord answered %d: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
+        return
+    except urllib.error.URLError as e:
+        print("::warning::Discord unreachable: %s" % e.reason)
+        return
+    print("Posted to Discord: " + payload["embeds"][0]["title"])
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -267,6 +355,14 @@ def main(argv):
     endpoint.add_argument("--file", required=True)
     endpoint.add_argument("--branch", default="badges")
     endpoint.add_argument("--path", default="coverage.json")
+    post = commands.add_parser("discord")
+    for name in ("--workflow", "--conclusion", "--event", "--branch", "--sha", "--details"):
+        post.add_argument(name, required=True)
+    post.add_argument("--message", default="")
+    post.add_argument("--results")
+    post.add_argument("--coverage")
+    post.add_argument("--baseline")
+    post.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "checks":
         if args.coverage:
@@ -277,6 +373,8 @@ def main(argv):
         issue(args)
     elif args.command == "status-badges":
         status_badges(args)
+    elif args.command == "discord":
+        discord(args)
     else:
         badge(args)
     return 0

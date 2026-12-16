@@ -6,13 +6,14 @@ name: Report
 #   - Coverage: unit, game and combined totals, the change from the default branch's last run, and the pull
 #     request's changed lines left uncovered, annotated in its Files tab. Report only: it never fails.
 # On scheduled runs it keeps an issue open while the run fails (.github/scripts/pr_report.py issue), and runs on the
-# default branch update the badges on the badges branch: unit tests, games (if any) and coverage.
+# default branch update the badges on the badges branch: unit tests, games (if any) and coverage. Every run, whatever
+# its result, is one embed in Discord's CI channel (pr_report.py discord).
 #
 # It runs from workflow_run so pull requests from forks get their checks too: "Verity" itself only reads. This
 # workflow never checks out or runs the pull request's code; it reads that run's artifacts and runs the default
 # branch's scripts. GitHub runs it only from the default branch. The same file is in minecraft-lunar,
-# minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and jsonproxy, with only the workflow name
-# changed.
+# minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib, jsonproxy, verity, assetviewer and
+# prometheusreengineer.ing, with only the workflow name changed.
 
 on:
   workflow_run:
@@ -95,6 +96,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: python3 -I .github/scripts/pr_report.py issue --workflow "$WORKFLOW" --conclusion "$CONCLUSION" --details "$RUN_URL"
+      # One embed per run in Discord's CI channel; nothing without the org's DISCORD_CI_WEBHOOK secret.
+      - name: Discord
+        if: ${{ !cancelled() }}
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+        run: |
+          python3 -I .github/scripts/pr_report.py discord --workflow "$WORKFLOW" --conclusion "$CONCLUSION" \
+            --event "$EVENT" --branch "$BRANCH" --sha "$SHA" --message "$MESSAGE" --details "$RUN_URL" \
+            --results artifacts --coverage artifacts/coverage-summary --baseline baseline/coverage.json
 
   # The only job that writes to the repository: the badges' JSON, on a branch that holds nothing else.
   badge:
