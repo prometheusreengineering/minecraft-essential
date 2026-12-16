@@ -484,12 +484,16 @@ jobs:
         shell: bash
         env:
           REPORT: ${{ steps.verity.outputs.report-dir }}
+          TARGETS: ${{ matrix.targets }}
         run: |
           mkdir -p games
           REPORT="$(cygpath -u "$REPORT" 2>/dev/null || echo "$REPORT")"
           [ -n "$REPORT" ] && cp "$REPORT/junit.xml" games/ 2>/dev/null || echo "::warning::Verity wrote no junit.xml"
           cp coverage/game.exec games/ 2>/dev/null || echo "::warning::No game wrote coverage data"
           cp -r coverage/classes games/ 2>/dev/null || true
+          # A game that didn't run (the job failed before Verity, or Verity stopped) counts as failed.
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I .github/scripts/pr_report.py missing-games --junit games/junit.xml --games "$TARGETS"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
