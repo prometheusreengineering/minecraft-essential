@@ -1,19 +1,8 @@
 name: Report
 
-# Puts the results of a "Verity" run where GitHub shows them, without commenting anywhere:
-#   - Tests: every unit test (Linux, Windows) and every game check, with each failure annotated;
-#   - Games: the version × OS table of the game runs;
-#   - Coverage: unit, game and combined totals, the change from the default branch's last run, and the pull
-#     request's changed lines left uncovered, annotated in its Files tab. Report only: it never fails.
-# On scheduled runs it keeps an issue open while the run fails (.github/scripts/pr_report.py issue), and runs on the
-# default branch update the badges on the badges branch: unit tests, games (if any) and coverage. Every run, whatever
-# its result, is one embed in Discord's CI channel (pr_report.py discord).
-#
-# It runs from workflow_run so pull requests from forks get their checks too: "Verity" itself only reads. This
-# workflow never checks out or runs the pull request's code; it reads that run's artifacts and runs the default
-# branch's scripts. GitHub runs it only from the default branch. The same file is in minecraft-lunar,
-# minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib, jsonproxy, verity, assetviewer and
-# prometheusreengineer.ing, with only the workflow name changed.
+# Puts each "Verity" run's results where GitHub shows them: the Tests, Games and Coverage checks, the badges, the
+# daily-run issue and a Discord embed. The work is in prometheusreengineering/.github's report.yml, which never checks
+# out this repository. GitHub runs a workflow_run workflow only from the default branch.
 
 on:
   workflow_run:
@@ -25,120 +14,15 @@ permissions: {}
 concurrency:
   group: report-${{ github.event.workflow_run.id }}
 
-env:
-  WORKFLOW: Verity
-  RUN_ID: ${{ github.event.workflow_run.id }}
-  RUN_URL: ${{ github.event.workflow_run.html_url }}
-  SHA: ${{ github.event.workflow_run.head_sha }}
-
 jobs:
-  checks:
-    name: Checks
-    if: ${{ github.event.workflow_run.conclusion != 'cancelled' }}
-    runs-on: ubuntu-latest
+  report:
     permissions:
       actions: read
       checks: write
-      contents: read
+      contents: write
       issues: write
       pull-requests: read
-    steps:
-      # The default branch: the scripts are ours, not the pull request's.
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Download the run's results
-        id: results
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts \
-            --pattern "Event File" --pattern "unit-*" --pattern "games-*" --pattern coverage-summary || true
-          # A merge its pull request already tested skips every job: nothing to report.
-          if [ -f "artifacts/Event File/event.json" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
-      # The last default-branch run with a coverage summary, for the change in the Coverage check's title.
-      - name: Download the default branch's coverage
-        if: steps.results.outputs.found == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WORKFLOW" --branch "$BRANCH" --status success \
-                        --limit 30 --json databaseId,event -q '.[] | select(.event == "push" or .event == "schedule") | .databaseId'); do
-            [ "$id" = "$RUN_ID" ] && continue
-            if gh run download "$id" --repo "$GITHUB_REPOSITORY" --name coverage-summary --dir baseline 2>/dev/null; then
-              echo "Baseline: run $id"
-              break
-            fi
-          done
-      - name: Tests check
-        if: steps.results.outputs.found == 'true'
-        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
-        with:
-          commit: ${{ github.event.workflow_run.head_sha }}
-          event_file: artifacts/Event File/event.json
-          event_name: ${{ github.event.workflow_run.event }}
-          check_name: Tests
-          comment_mode: off
-          files: |
-            artifacts/unit-*/**/*.xml
-            artifacts/games-*/**/*.xml
-      - name: Games and Coverage checks
-        if: steps.results.outputs.found == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          python3 -I .github/scripts/pr_report.py checks --sha "$SHA" --details "$RUN_URL" \
-            --coverage artifacts/coverage-summary --baseline baseline/coverage.json --games artifacts
-      - name: Daily run issue
-        if: ${{ github.event.workflow_run.event == 'schedule' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: python3 -I .github/scripts/pr_report.py issue --workflow "$WORKFLOW" --conclusion "$CONCLUSION" --details "$RUN_URL"
-      # One embed per run in Discord's CI channel; nothing without the org's DISCORD_CI_WEBHOOK secret.
-      - name: Discord
-        if: ${{ !cancelled() }}
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          EVENT: ${{ github.event.workflow_run.event }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
-        run: |
-          python3 -I .github/scripts/pr_report.py discord --workflow "$WORKFLOW" --conclusion "$CONCLUSION" \
-            --event "$EVENT" --branch "$BRANCH" --sha "$SHA" --message "$MESSAGE" --details "$RUN_URL" --run-id "$RUN_ID" \
-            --results artifacts --coverage artifacts/coverage-summary --baseline baseline/coverage.json
-
-  # The only job that writes to the repository: the badges' JSON, on a branch that holds nothing else.
-  badge:
-    name: Badges
-    if: >-
-      ${{ github.event.workflow_run.conclusion != 'cancelled'
-      && github.event.workflow_run.head_branch == github.event.repository.default_branch
-      && contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event) }}
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Update the badges
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name coverage-summary --dir summary; then
-            echo "No coverage in this run (skipped as already tested): the badges stay"
-            exit 0
-          fi
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir results --pattern "unit-*" --pattern "games-*" || true
-          python3 -I .github/scripts/pr_report.py status-badges --results results --games-label "$WORKFLOW" --out badges
-          for name in unit-tests games; do
-            if [ -f "badges/$name.json" ]; then
-              python3 -I .github/scripts/pr_report.py badge --file "badges/$name.json" --path "$name.json"
-            fi
-          done
-          python3 -I .github/scripts/pr_report.py badge --file summary/badge.json
+    uses: prometheusreengineering/.github/.github/workflows/report.yml@v1
+    with:
+      workflow: Verity
+    secrets: inherit
