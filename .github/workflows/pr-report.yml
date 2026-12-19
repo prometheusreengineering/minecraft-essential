@@ -12,8 +12,8 @@ name: Report
 # It runs from workflow_run so pull requests from forks get their checks too: "Verity" itself only reads. This
 # workflow never checks out or runs the pull request's code; it reads that run's artifacts and runs the default
 # branch's scripts. GitHub runs it only from the default branch. The same file is in minecraft-lunar,
-# minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib, jsonproxy, verity, assetviewer and
-# prometheusreengineer.ing, with only the workflow name changed.
+# minecraft-essential, minecraft-dawn, minecraft-polyplus, prometheus-minecraft, minecraft-lib, jsonproxy, verity,
+# assetviewer and prometheusreengineer.ing, with only the workflow name changed.
 
 on:
   workflow_run:

@@ -38,10 +38,10 @@ game that fails before it starts, such as a failed download, leaves no results t
 change from <baseline>. The
 commit message is the pull request author's text, so the embed mentions no one. --dry-run prints it instead.
 
-Run by .github/workflows/pr-report.yml (on workflow_run), which only reads the test run's artifacts: no code from
-the pull request runs here. GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_API_URL come from Actions. The same script is
-in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib, jsonproxy, verity,
-assetviewer and prometheusreengineer.ing: change it in all nine.
+Run by .github/workflows/pr-report.yml (on workflow_run), which only reads the test run's artifacts: no code from the
+pull request runs here. GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_API_URL come from Actions. The same script is in
+minecraft-lunar, minecraft-essential, minecraft-dawn, minecraft-polyplus, prometheus-minecraft, minecraft-lib,
+jsonproxy, verity, assetviewer and prometheusreengineer.ing: change it in all ten.
 Only the standard library.
 """
 import argparse

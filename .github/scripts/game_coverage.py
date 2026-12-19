@@ -12,8 +12,8 @@ name together. Prints the XML reports it wrote, one per line, for coverage_repor
 union them: a line counts as covered if any game covered it). A multi-module build gives its source dirs comma
 separated.
 
-The same script is in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft and
-verity (its sample mod's verity-api): change it in all five.
+The same script is in minecraft-lunar, minecraft-essential, minecraft-dawn, minecraft-polyplus, prometheus-minecraft and
+verity (its sample mod's verity-api): change it in all six.
 Only the standard library, so it runs on any runner.
 """
 import os
