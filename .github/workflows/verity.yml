@@ -16,8 +16,7 @@ name: Verity
 on:
   push:
     branches: [main]
-    # The same list in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and
-    # jsonproxy.
+    # The standard list (prometheusreengineering/.github's GUIDELINES.md).
     paths-ignore: &unaffected
       # Nothing the build or the game run reads: docs, git and GitHub settings, and local development setup (IntelliJ,
       # Nix, direnv). Not .gitattributes, which changes the checkout's line endings.
@@ -64,22 +63,17 @@ env:
 jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
   # job after it with it. It runs whenever the code differs (main moved on since), and always on pull requests,
-  # schedules and manual runs. A new Essential release in between is left to the daily run. The same job is in
-  # minecraft-lunar, minecraft-dawn, prometheus-minecraft, minecraft-lib and jsonproxy.
+  # schedules and manual runs. A new Essential release in between is left to the daily run.
   duplicates:
     name: Skip a tested merge
     runs-on: ubuntu-latest
     permissions:
       actions: read
     outputs:
-      skip: ${{ steps.check.outputs.should_skip }}
+      skip: ${{ steps.check.outputs.skip }}
     steps:
       - id: check
-        uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
-        with:
-          skip_after_successful_duplicate: "true"
-          concurrent_skipping: never
-          do_not_skip: '["pull_request", "workflow_dispatch", "schedule", "release"]'
+        uses: prometheusreengineering/.github/skip-duplicates@v1
 
   build:
     name: Build
@@ -241,6 +235,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: prometheusreengineering/.github/ci@v1
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -278,14 +273,14 @@ jobs:
             while IFS= read -r xml; do
               xml="${xml%$'\r'}"
               runs+=(--run "Games (${#games[@]} shards)=$xml")
-            done < <(python3 -I .github/scripts/game_coverage.py "$cli" src/main/java reports/games "${games[@]}")
+            done < <(python3 -I "$PROMETHEUS_CI/game_coverage.py" "$cli" src/main/java reports/games "${games[@]}")
           fi
           diff=()
           if [ -n "$BASE" ]; then
             git diff --unified=0 "$BASE...$HEAD" -- src/main/java > reports/changes.diff
             diff=(--diff reports/changes.diff)
           fi
-          python3 -I .github/scripts/coverage_report.py "${runs[@]}" --sources src/main/java "${diff[@]}" \
+          python3 -I "$PROMETHEUS_CI/coverage_report.py" "${runs[@]}" --sources src/main/java "${diff[@]}" \
             --json coverage-summary/coverage.json --markdown coverage-summary/coverage.md \
             --annotations coverage-summary/annotations.json --badge coverage-summary/badge.json
           cat coverage-summary/coverage.md >> "$GITHUB_STEP_SUMMARY"
@@ -400,6 +395,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: prometheusreengineering/.github/ci@v1
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-jar
@@ -493,7 +489,7 @@ jobs:
           cp -r coverage/classes games/ 2>/dev/null || true
           # A game that didn't run (the job failed before Verity, or Verity stopped) counts as failed.
           py=python3; [ "$RUNNER_OS" = Windows ] && py=python
-          "$py" -I .github/scripts/pr_report.py missing-games --junit games/junit.xml --games "$TARGETS"
+          "$py" -I "$PROMETHEUS_CI/pr_report.py" missing-games --junit games/junit.xml --games "$TARGETS"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
