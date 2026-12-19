@@ -141,7 +141,8 @@ public final class VerityChecks {
      * Points Essential's connection manager at cm-replay. Essential only takes {@code essential.cm.host}
      * for {@code wss://} on its own domains, but the URI it connects to is a plain static that each new
      * {@code Connection} reads, and a {@code ws://} URI makes it skip its TLS setup. The Mojang join before connecting
-     * goes to {@code minecraft.api.session.host}, which the replay profile points at cm-replay too.
+     * goes to cm-replay too: verity.json sets {@code minecraft.api}'s session, services and profiles hosts, and from
+     * 26.3 its discovery host.
      */
     static void redirect(URI uri) {
         if (!"ws".equals(uri.getScheme())) throw new IllegalArgumentException(REPLAY_PROPERTY + " must be ws://, not " + uri);
