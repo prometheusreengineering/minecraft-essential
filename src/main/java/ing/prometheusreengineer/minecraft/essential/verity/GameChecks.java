@@ -96,7 +96,7 @@ public final class GameChecks {
                 } else if (elapsed > CONNECT_TIMEOUT_NANOS) {
                     String replay = System.getProperty(VerityChecks.REPLAY_PROPERTY);
                     Verity.fail("connected to Essential's servers", "not connected after " + seconds(elapsed) + ". " + (replay != null
-                            ? "Is cm-replay running at " + replay + " (and its Mojang join endpoint at minecraft.api.session.host)?"
+                            ? "Is cm-replay running at " + replay + " (and its Mojang join endpoint at minecraft.api.session.host and, on 26.3+, minecraft.api.discovery.host)?"
                             : "Is the client signed in, and are Essential's servers up?"));
                     done();
                 }
