@@ -1,6 +1,6 @@
 # minecraft-essential
 
-A [Prometheus](https://github.com/prometheusreengineering/prometheus-minecraft) patch for Essential Mod that unlocks every
+A [Prometheus](https://github.com/prometheusreengineering/prometheus-minecraft) patch for Essential that unlocks every
 cosmetic and emote in your game, including legacy ones Essential no longer sells.
 
 [![Download Count](https://img.shields.io/github/downloads/prometheusreengineering/minecraft-essential/total?style=for-the-badge)](https://github.com/prometheusreengineering/minecraft-essential/releases/)
