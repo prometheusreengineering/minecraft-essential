@@ -365,6 +365,28 @@ class EssentialOutfitOverridesTest {
     }
 
     @Test
+    void settingsThatCannotBeReadAreDroppedAndTheSlotKept() throws IOException {
+        file = dir.resolve("outfits.json");
+        Files.write(file, ("{\"o1\": {\"slots\": {\"HAT\": \"A\"}, \"settings\": {\"A\": [null]}}}").getBytes(StandardCharsets.UTF_8));
+
+        CosmeticOutfit applied = reload().applyTo(one(outfit("o1", slots(), Collections.emptyMap()))).get(0);
+
+        assertEquals(slots(HAT, "A"), applied.getEquippedCosmetics());
+        assertTrue(applied.getCosmeticSettings().isEmpty());
+        assertFalse(saved().getAsJsonObject("o1").getAsJsonObject("settings").has("A"), "forgotten");
+    }
+
+    @Test
+    void overridesThatCannotBeSavedLastUntilTheGameCloses() throws IOException {
+        Path blocked = Files.createFile(dir.resolve("blocked"));
+        EssentialOutfitOverrides overrides = new EssentialOutfitOverrides(blocked.resolve("outfits.json"), io, now::get);
+        overrides.putSlot("o1", "HAT", "A");
+
+        assertEquals(1, writes.get(), "tried");
+        assertEquals(slots(HAT, "A"), overrides.applyTo(one(outfit("o1", slots(), Collections.emptyMap()))).get(0).getEquippedCosmetics());
+    }
+
+    @Test
     void savingLeavesNoTempFile() {
         overrides().putSlot("o1", "HAT", "A");
         assertTrue(Files.exists(file));
