@@ -16,10 +16,7 @@ You need JDK 21 or newer and Maven (`nix develop` provides both). The code itsel
 against Essential's Forge 1.8.9 build, which you put at `lib/essential.mock.jar`; CI uses the latest release:
 
 ```bash
-version=$(curl -fsSL 'https://api.modrinth.com/v2/project/essential/version' \
-  | jq -r '[.[] | select(.version_type == "release")] | sort_by(.date_published) | last | .version_number')
-curl -fsSL "$(curl -fsSL "https://api.essential.gg/mods/v1/essential:essential/versions/$version/platforms/forge_1-8-9/download" | jq -r .url)" \
-  -o lib/essential.mock.jar
+.github/scripts/fetch_essential.sh lib/essential.mock.jar   # needs curl and jq
 mvn -B package
 ```
 

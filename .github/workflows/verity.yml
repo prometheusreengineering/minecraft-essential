@@ -94,15 +94,7 @@ jobs:
       # The latest release, for compiling (MixinTargetsTest checks every target against it) and for every test job.
       - name: Fetch the latest Essential (compile-time only)
         id: essential
-        run: |
-          version="$(curl -fsSL --retry 3 'https://api.modrinth.com/v2/project/essential/version' \
-            | jq -r '[.[] | select(.version_type == "release")] | sort_by(.date_published) | last | .version_number')"
-          [ -n "$version" ] && [ "$version" != null ] || { echo "::error::No Essential release on Modrinth."; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          meta="$(curl -fsSL --retry 3 "https://api.essential.gg/mods/v1/essential:essential/versions/$version/platforms/forge_1-8-9/download")"
-          curl -fsSL --retry 3 "$(jq -r .url <<<"$meta")" -o lib/essential.mock.jar
-          echo "$(jq -r .checksum <<<"$meta")  lib/essential.mock.jar" | md5sum -c -
-          echo "Essential $version" >> "$GITHUB_STEP_SUMMARY"
+        run: .github/scripts/fetch_essential.sh lib/essential.mock.jar
       - name: Build and unit test
         run: mvn -B package
       - uses: actions/upload-artifact@v7
@@ -115,7 +107,7 @@ jobs:
           if-no-files-found: warn
       # The games' agent, and the CLI that makes the coverage report.
       # Cached by version: Maven Central sometimes answers 404 or 429 to CI.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: jacoco
         with:
           path: jacoco/
@@ -175,12 +167,6 @@ jobs:
           name: prometheus-loader
           path: loader/
           if-no-files-found: error
-      # So the Windows unit tests run against the same Essential build.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: essential-mock
-          path: lib/essential.mock.jar
-          if-no-files-found: error
       # What the coverage job reports the unit tests against. The games ran the shipped jar's classes instead.
       - uses: actions/upload-artifact@v7
         with:
@@ -193,7 +179,8 @@ jobs:
   # the Windows branches only run there.
   windows-tests:
     name: Unit tests (Windows)
-    needs: build
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -204,10 +191,9 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
-      - uses: actions/download-artifact@v8
-        with:
-          name: essential-mock
-          path: lib
+      - name: Fetch the latest Essential (compile-time only)
+        shell: bash
+        run: .github/scripts/fetch_essential.sh lib/essential.mock.jar
       - name: Unit test
         run: mvn -B test
       - uses: actions/upload-artifact@v7
@@ -340,7 +326,7 @@ jobs:
           ESSENTIAL: ${{ needs.build.outputs.essential }}
         run: .github/scripts/verity_profile.sh "$ESSENTIAL"
       - id: plan
-        uses: prometheusreengineering/verity@v1
+        uses: prometheusreengineering/verity@v2
         with:
           mode: plan
           profile: verity.json
@@ -376,7 +362,7 @@ jobs:
         env:
           ESSENTIAL: ${{ needs.build.outputs.essential }}
         run: .github/scripts/verity_profile.sh "$ESSENTIAL"
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
@@ -417,7 +403,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       # A stale snapshot still tests the patch, so a broken record job warns instead of failing every pull request.
       - name: Fetch the recorded session
         shell: bash
@@ -461,7 +447,7 @@ jobs:
           catch { Get-Content replay/cm-replay.log, replay/cm-replay.err -ErrorAction SilentlyContinue; Write-Error 'cm-replay stopped with its step'; exit 1 }
       - name: Run Verity
         id: verity
-        uses: prometheusreengineering/verity@v1
+        uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
