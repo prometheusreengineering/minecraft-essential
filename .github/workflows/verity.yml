@@ -51,8 +51,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # recording.jsonl, cm-replay.jar and manifest.json, replaced each time it's recorded (several times a day).
-  SNAPSHOT: https://raw.githubusercontent.com/prometheusreengineering/minecraft-essential-data/snapshot
   # The Prometheus loader the games start with (the patch has no entry points of its own): its latest release, which
   # is what players run, since the core asks GitHub for it on every launch. A manual run can build it from a
   # prometheus-minecraft ref instead, to try a loader change before it's released.
@@ -167,6 +165,17 @@ jobs:
           name: prometheus-loader
           path: loader/
           if-no-files-found: error
+      # The session every game replays, fetched once so they all get the same one. An old one only warns, so a broken
+      # record job doesn't fail every pull request.
+      - uses: prometheusreengineering/.github/ci@v1
+      - name: Fetch the recorded session
+        run: python3 -I "$PROMETHEUS_CI/recording.py" fetch prometheusreengineering/minecraft-essential-data replay
+      - uses: actions/upload-artifact@v7
+        with:
+          name: replay
+          path: replay/
+          if-no-files-found: error
+          retention-days: 7
       # What the coverage job reports the Linux unit tests against. The games ran the shipped jar's classes instead.
       - uses: actions/upload-artifact@v7
         with:
@@ -412,62 +421,28 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      # A stale snapshot still tests the patch, so a broken record job warns instead of failing every pull request.
-      - name: Fetch the recorded session
+      - uses: actions/download-artifact@v8
+        with:
+          name: replay
+          path: replay
+      - name: Start cm-replay
         shell: bash
         run: |
-          mkdir -p replay
-          for f in recording.jsonl cm-replay.jar manifest.json; do
-            curl -fsSL --retry 5 --retry-all-errors "$SNAPSHOT/$f" -o "replay/$f"
-          done
-          cat replay/manifest.json
-          recorded="$(jq -r .recordedAt replay/manifest.json)"
-          age=$(( $(date -u +%s) - $(date -u -d "$recorded" +%s) ))
-          # Recorded a few times a day (the longest gap so far was 26 h), so 2 days means runs are failing.
-          if [ "$age" -gt 172800 ]; then
-            echo "::warning::The recorded session is $((age / 3600)) h old ($recorded). Check minecraft-essential-data's Record workflow and its \"Recording is failing\" issue."
-          fi
-          echo "Replaying the session recorded $recorded with Essential $(jq -r .essential replay/manifest.json)." >> "$GITHUB_STEP_SUMMARY"
-      # It has to outlive this step; the runner ends it with the job. On Windows the runner also ends every process a
-      # step started (a job object) when the step ends, so there it's started through WMI, outside that job. A WMI
-      # process gets the machine's environment, not the step's, hence java's full path.
-      - name: Start cm-replay
-        shell: pwsh
-        run: |
-          if ($IsWindows) {
-            $java = Join-Path $env:JAVA_HOME 'bin\java.exe'
-            $cmd = "cmd /c `"`"$java`" -jar replay\cm-replay.jar replay\recording.jsonl --unanswered replay\unanswered.txt > replay\cm-replay.log 2> replay\cm-replay.err`""
-            $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $PWD.Path }
-            if ($r.ReturnValue -ne 0) { Write-Error "Win32_Process.Create returned $($r.ReturnValue)"; exit 1 }
-          } else {
-            Start-Process -FilePath java -ArgumentList '-jar', 'replay/cm-replay.jar', 'replay/recording.jsonl', '--unanswered', 'replay/unanswered.txt' `
-              -RedirectStandardOutput replay/cm-replay.log -RedirectStandardError replay/cm-replay.err
-          }
-          foreach ($i in 1..60) {
-            try { [System.Net.Sockets.TcpClient]::new('127.0.0.1', 47801).Dispose(); Get-Content replay/cm-replay.log; exit 0 } catch { Start-Sleep 1 }
-          }
-          Get-Content replay/cm-replay.log, replay/cm-replay.err -ErrorAction SilentlyContinue
-          Write-Error 'cm-replay did not start'
-      - name: Check cm-replay outlived its step
-        shell: pwsh
-        run: |
-          try { [System.Net.Sockets.TcpClient]::new('127.0.0.1', 47801).Dispose() }
-          catch { Get-Content replay/cm-replay.log, replay/cm-replay.err -ErrorAction SilentlyContinue; Write-Error 'cm-replay stopped with its step'; exit 1 }
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I "$PROMETHEUS_CI/recording.py" start replay --jar cm-replay.jar --ready 47801 \
+            -- replay/recording.jsonl --unanswered replay/unanswered.txt
       - name: Run Verity
         id: verity
         uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
-      - name: Requests cm-replay had no recorded answer for
+      - name: Stop cm-replay
         if: always()
         shell: bash
         run: |
-          cat replay/cm-replay.err 2>/dev/null || true
-          if [ -s replay/unanswered.txt ]; then
-            { echo "### Requests cm-replay had no recorded answer for"; echo '```'; cat replay/unanswered.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            cat replay/unanswered.txt
-          fi
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I "$PROMETHEUS_CI/recording.py" finish replay --unanswered replay/unanswered.txt
       # The checks as test cases, and the games' coverage. pr-report.yml reads the OS from the name's last part.
       - name: Collect the results
         if: always()
