@@ -78,6 +78,13 @@ class EssentialCosmeticsManagerTest {
     }
 
     @Test
+    void aDumpThatCannotBeWrittenIsSkipped() throws IOException {
+        Path blocked = Files.createFile(dir.resolve("HAT"));
+        EssentialCosmeticsManager.dumpCosmetic(cosmetic("TOP_HAT", "HAT"), blocked.resolve("TOP_HAT.json"));
+        assertEquals(0, Files.size(blocked), "left alone");
+    }
+
+    @Test
     void windowsGetsTheGlobalFolderAndNoLink() throws IOException {
         Path local = dir.resolve("instance/prometheus");
         Path essential = dir.resolve("global/prometheus/essential");
