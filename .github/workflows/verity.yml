@@ -167,10 +167,10 @@ jobs:
           name: prometheus-loader
           path: loader/
           if-no-files-found: error
-      # What the coverage job reports the unit tests against. The games ran the shipped jar's classes instead.
+      # What the coverage job reports the Linux unit tests against. The games ran the shipped jar's classes instead.
       - uses: actions/upload-artifact@v7
         with:
-          name: classes
+          name: classes-linux
           path: target/classes/
           if-no-files-found: error
           retention-days: 7
@@ -204,9 +204,17 @@ jobs:
             target/surefire-reports/TEST-*.xml
             target/jacoco.exec
           if-no-files-found: warn
+      # Windows' own build of the classes: coverage data only matches the exact class files the tests ran.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: classes-windows
+          path: target/classes/
+          if-no-files-found: warn
+          retention-days: 7
 
   # One report from every run: unit tests on Linux and Windows and all the games, merged by source line
-  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests target/classes, each game the
+  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests their system's build, each game the
   # classes the agent dumped as it ran them (game_coverage.py): the game's class loaders change their bytecode, and so
   # does relocating verity-api into the shipped jar. The job summary and the coverage-summary artifact hold the totals,
   # the per-file table and the pull request's changed lines left uncovered; coverage-report is the unit tests' HTML.
@@ -229,7 +237,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-          pattern: "{classes,jacoco,unit-*,games-*}"
+          pattern: "{classes-*,jacoco,unit-*,games-*}"
       - name: Report
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -253,8 +261,8 @@ jobs:
           shopt -s nullglob
           linux=(artifacts/unit-linux/jacoco.exec); windows=(artifacts/unit-windows/jacoco.exec)
           games=(artifacts/games-*/)
-          report "Unit (Linux)" unit-linux artifacts/classes "${linux[@]}"
-          report "Unit (Windows)" unit-windows artifacts/classes "${windows[@]}"
+          report "Unit (Linux)" unit-linux artifacts/classes-linux "${linux[@]}"
+          report "Unit (Windows)" unit-windows artifacts/classes-windows "${windows[@]}"
           if [ ${#games[@]} -gt 0 ]; then
             while IFS= read -r xml; do
               xml="${xml%$'\r'}"
